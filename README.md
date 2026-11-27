@@ -35,15 +35,15 @@ mpvnet.exe "https://example.com/live/index.m3u8"
 
 ### Desenvolvimento
 
-- [Guia operacional](docs/guia-operacional.md)
-- [Arquitetura técnica](docs/developer/architecture.md)
-- [Configuração técnica](docs/developer/configuration.md)
-- [Integração com mpv/libmpv](docs/developer/mpv-integration.md)
-- [Interface Windows](docs/developer/windows-ui.md)
-- [Build e release](docs/developer/build-release.md)
-- [Localização](docs/developer/localization.md)
-- [Artefatos de IA](.ai/README.md)
-- [Política de segurança](SECURITY.md)
+- [Guia operacional](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/guia-operacional.md)
+- [Arquitetura técnica](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/developer/architecture.md)
+- [Configuração técnica](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/developer/configuration.md)
+- [Integração com mpv/libmpv](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/developer/mpv-integration.md)
+- [Interface Windows](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/developer/windows-ui.md)
+- [Build e release](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/developer/build-release.md)
+- [Localização](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/docs/developer/localization.md)
+- [Artefatos de IA](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/.ai/README.md)
+- [Política de segurança](https://raw.githubusercontent.com/WandersondeSouza/mpv.net/master/SECURITY.md)
 
 ## Compatibilidade de CPU do libmpv
 
