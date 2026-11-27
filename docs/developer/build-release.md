@@ -137,6 +137,7 @@ cd mpv.net
    para compilar sem essa preparação quando já tiver os recursos necessários.
 
 <a name="validacao-do-pacote-microsoft-store-no-visual-studio"></a>
+<a name="se-os-targets-do-desktop-bridgemsix-estiverem-instalados-o-build-do-projeto-de-pacote-passa-pela-validacao-antes-de-gerar-o-pacote-se-o-ambiente-nao-tiver-esses-componentes-o-projeto-apenas-avisa-e-ignora-a-compilacao-do-pacote"></a>
 
 ### Validação do pacote Microsoft Store no Visual Studio
 

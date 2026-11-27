@@ -150,8 +150,8 @@ seções inativas e escolhe por tecla o binding forte antes do fraco, depois a
 maior prioridade, seguindo o critério de diagnóstico do `stats.lua` do mpv.
 Mantém `ignore` na exportação e não altera input nem captura teclas. As
 prioridades são dinâmicas e a consulta não comprova o recebimento de uma tecla
-física. Veja o contrato de
-[`input-bindings`](https://mpv.io/manual/master/#command-interface-input-bindings).
+física. Consulte `input-bindings` na
+[lista de propriedades do mpv](https://mpv.io/manual/master/#property-list).
 
 O fork configura o `custom_button_1` para mostrar um coração de apoio. O comando
 de clique encaminha para o navegador usando a URL da página de apoio, gerada

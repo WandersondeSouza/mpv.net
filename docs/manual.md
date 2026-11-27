@@ -7,6 +7,7 @@
 - [Abrir mídia e controlar a reprodução](#controles-de-reprodução)
 - [Usar a linha de comando](#linha-de-comando)
 - [Usar o modo portátil](#modo-portátil)
+- [Diferenças em relação ao mpv](#diferenças-em-relação-ao-mpv)
 - [Obter suporte](#suporte)
 
 ## Download
@@ -254,6 +255,14 @@ a raiz de dados local. Confira os caminhos com `mpvnet.exe --diagnose-paths`.
 - [Interface Windows](developer/windows-ui.md)
 - [Build e release](developer/build-release.md)
 - [Localização](developer/localization.md)
+
+## Diferenças em relação ao mpv
+
+O mpv.net usa o mpv/libmpv para reproduzir mídia e acrescenta uma
+[interface integrada ao Windows](developer/windows-ui.md), com menu de
+contexto, atalhos globais e editor de configuração. As opções e os comandos
+do mpv continuam disponíveis. Veja também os
+[arquivos de configuração do player](developer/configuration.md#arquivos-principais).
 
 ## Suporte
 
