@@ -214,6 +214,20 @@ pertencem à raiz privada de dados, não ao diretório instalado em WindowsApps.
 - [Configuração](developer/configuration.md)
 - [Integração com mpv/libmpv](developer/mpv-integration.md)
 
+## Publicar a documentação
+
+O workflow `documentation.yml` gera as páginas HTML a partir dos Markdown
+rastreados e publica no GitHub Pages após alterações na `master`.
+A geração verifica os destinos e as âncoras das páginas publicadas.
+Para conferir localmente, execute na raiz do repositório:
+
+```powershell
+python -m pip install markdown-it-py==4.2.0
+python tools/documentation/build.py "$env:TEMP\mpvnet-docs-preview"
+```
+
+Use uma pasta nova ou vazia e abra o `index.html` gerado.
+
 ## Manutenção deste guia
 
 Atualize este documento quando os comandos ou scripts operacionais mudarem.
