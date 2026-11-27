@@ -258,7 +258,7 @@ local margins_opts = {
 }
 
 local tick_delay = 1 / 60
-local window_control_box_width = 80
+local window_control_box_width = 105
 local layouts = {}
 local is_december = os.date("*t").month == 12
 local UNICODE_MINUS = string.char(0xe2, 0x88, 0x92)  -- UTF-8 for U+2212 MINUS SIGN
@@ -1419,6 +1419,29 @@ local function bind_mouse_buttons(element_name)
 end
 
 -- Window Controls
+local function window_controls_icon(x, y)
+    -- The mpv.net application icon simplified for the small OSC caption.
+    -- ASS drawings share the title bar's visibility, scaling and fade.
+    local layers = {
+        {"C3BCC4", "m 12 0 b 19 0 24 5 24 12 b 24 19 19 24 12 24 b 5 24 0 19 0 12 b 0 5 5 0 12 0"},
+        {"300746", "m 12 1 b 18 1 23 6 23 12 b 23 18 18 23 12 23 b 6 23 1 18 1 12 b 1 6 6 1 12 1"},
+        {"7D2993", "m 12 2 b 18 2 22 6 22 12 b 22 18 18 22 12 22 b 6 22 2 18 2 12 b 2 6 6 2 12 2"},
+        {"47065F", "m 12 3 b 17 3 21 7 21 12 b 21 17 17 21 12 21 b 7 21 3 17 3 12 b 3 7 7 3 12 3"},
+        {"FAF7FC", "m 12 7 b 15 7 17 9 17 12 b 17 15 15 17 12 17 b 9 17 7 15 7 12 b 7 9 9 7 12 7"},
+        {"6A0C93", "m 11 9 l 15 12 11 15"},
+    }
+    for i, layer in ipairs(layers) do
+        local name = "wcicon_" .. i
+        local ne = new_element(name, "button")
+        ne.is_wc = true
+        ne.content = "{\\p1}" .. layer[2] .. "{\\p0}"
+        local lo = add_layout(name)
+        lo.geometry = {x = x, y = y, an = 7, w = 24, h = 24}
+        lo.layer = 20 + i
+        lo.style = "{\\bord0\\shad0\\1c&H" .. osc_color_convert("#" .. layer[1]) .. "&}"
+    end
+end
+
 local function window_controls(topbar)
     local wc_geo = {
         x = 0,
@@ -1430,7 +1453,6 @@ local function window_controls(topbar)
 
     local alignment = window_controls_alignment()
     local controlbox_w = window_control_box_width
-    local titlebox_w = wc_geo.w - controlbox_w
 
     -- Default alignment is "right"
     local controlbox_left = wc_geo.w - controlbox_w
@@ -1493,6 +1515,18 @@ local function window_controls(topbar)
         {x = controlbox_left + 30, y = button_y, an = 4, w = 25, h = wc_geo.h}
     local third_geo =
         {x = controlbox_left + 55, y = button_y, an = 4, w = 25, h = wc_geo.h}
+    local fourth_geo =
+        {x = controlbox_left + 80, y = button_y, an = 4, w = 25, h = wc_geo.h}
+
+    ne = new_element("wcfullscreen", "button")
+    ne.is_wc = true
+    ne.content = state.fullscreen and icons.exit_fullscreen or icons.fullscreen
+    ne.eventresponder["mbtn_left_up"] = function ()
+        mp.commandv("cycle", "fullscreen")
+    end
+    lo = add_layout("wcfullscreen")
+    lo.geometry = alignment == "left" and fourth_geo or first_geo
+    lo.style = osc_styles.wcButtons
 
     -- Window control buttons use symbols in the custom mpv osd font
     -- because the official unicode codepoints are sufficiently
@@ -1506,7 +1540,7 @@ local function window_controls(topbar)
     ne.content = icons.close
     bind_mouse_buttons("close")
     lo = add_layout("close")
-    lo.geometry = alignment == "left" and first_geo or third_geo
+    lo.geometry = alignment == "left" and first_geo or fourth_geo
     lo.style = osc_styles.wcButtons
     if alignment == "left" then
         lo.hitbox = { x1 = 0 }
@@ -1518,7 +1552,7 @@ local function window_controls(topbar)
     ne.content = icons.minimize
     bind_mouse_buttons("minimize")
     lo = add_layout("minimize")
-    lo.geometry = alignment == "left" and second_geo or first_geo
+    lo.geometry = second_geo
     lo.style = osc_styles.wcButtons
 
     -- Maximize: 🗖 /🗗
@@ -1531,7 +1565,7 @@ local function window_controls(topbar)
     end
     bind_mouse_buttons("maximize")
     lo = add_layout("maximize")
-    lo.geometry = alignment == "left" and third_geo or second_geo
+    lo.geometry = third_geo
     lo.style = osc_styles.wcButtons
 
     -- deadzone below window controls
@@ -1555,20 +1589,29 @@ local function window_controls(topbar)
     ne = new_element("wctitle", "button")
     ne.is_wc = true
     ne.content = function ()
-        local title = mp.command_native({"expand-text", mp.get_property("title")})
-        title = title:gsub("\n", " ")
-        return title ~= "" and mp.command_native({"escape-ass", title}) or "mpv"
+        local title = state.mpvnet_window_title
+        if type(title) ~= "string" then
+            title = mp.command_native({"expand-text", mp.get_property("title", "")})
+            if title == "" then title = "mpv" end
+        end
+        title = title:gsub("[\r\n]", " ")
+        return mp.command_native({"escape-ass", title})
     end
     local left_pad = 5
     local right_pad = 10
+    if titlebox_right - titlebox_left >= 50 then
+        window_controls_icon(titlebox_left + left_pad, button_y - 12)
+        left_pad = left_pad + 29
+    end
+    local title_x = titlebox_left + left_pad
+    local title_right = math.max(title_x, titlebox_right - right_pad)
     lo = add_layout("wctitle")
     lo.geometry =
-        { x = titlebox_left + left_pad, y = wc_geo.y - 3, an = 1,
-          w = titlebox_w, h = wc_geo.h }
+        { x = title_x, y = wc_geo.y - 3, an = 1,
+          w = title_right - title_x, h = wc_geo.h }
     lo.style = string.format("%s{\\clip(%f,%f,%f,%f)}",
         osc_styles.wcTitle,
-        titlebox_left + left_pad, wc_geo.y - wc_geo.h,
-        titlebox_right - right_pad , wc_geo.y + wc_geo.h)
+        title_x, wc_geo.y - wc_geo.h, title_right, wc_geo.y + wc_geo.h)
 
     add_area("window-controls-title",
              titlebox_left, 0, titlebox_right, wc_geo.h)
@@ -3267,6 +3310,10 @@ observe_cached("fullscreen", function ()
 end)
 observe_cached("border", request_init_resize)
 observe_cached("title-bar", request_init_resize)
+mp.observe_property("user-data/mpvnet/window-title", "native", function (_, value)
+    state.mpvnet_window_title = value
+    request_tick()
+end)
 observe_cached("window-maximized", request_init_resize)
 observe_cached("idle-active", function ()
     if not state.idle_active and user_opts.visibility == "always" then

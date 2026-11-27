@@ -91,6 +91,11 @@ Para trocar de perfil, consulte a [ordem de busca da pasta de configuração](CO
 O clique simples aguarda o intervalo de duplo clique do Windows para distinguir
 as duas ações. Consulte a [lista completa de atalhos](ATALHOS.md).
 
+Use **Janela → Alternar borda** (`b`) para alternar a moldura. Sem borda,
+no layout padrão, mova o ponteiro para a parte superior do vídeo para
+mostrar o mesmo título da janela, o ícone do aplicativo e o botão **Tela cheia**.
+O botão também permite retornar ao modo janela.
+
 ### Abrir arquivos, playlists e pastas
 
 Arraste a mídia para a janela ou selecione **Arquivo → Abrir arquivos...**.

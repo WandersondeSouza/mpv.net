@@ -90,7 +90,7 @@ A fonte interna do libmpv não é uma fonte GDI instalada; por isso o contorno
 22 px para melhorar a leitura. Quando a janela perde o foco, a superfície usa
 as cores de legenda inativa do Windows no alto contraste; nos temas claro e
 escuro, o ícone fica cinza para acompanhar os botões nativos inativos. Ao
-recuperar o foco, volta à cor do tema. O OSC e seus ícones não são alterados.
+recuperar o foco, volta à cor do tema.
 A superfície acompanha `dark-mode` e alto contraste; o tema DWM é reaplicado
 após a leitura da configuração inicial.
 
@@ -128,6 +128,13 @@ seguinte com diagnóstico por teste aprovou os 739 casos; a causa da ocorrência
 intermitente não foi determinada.
 
 ### OSC
+
+Com `border=no` ou `title-bar=no`, os controles de janela do OSC têm um
+botão que executa `cycle fullscreen` e troca de glifo conforme o estado.
+Onde o layout exibe a barra de título do OSC, o texto vem de
+`user-data/mpvnet/window-title`, publicado pela janela WinForms, e o ícone
+do aplicativo é desenhado em ASS para acompanhar a escala e a transparência.
+A visibilidade segue `windowcontrols` e as preferências do OSC.
 
 O padrão distribuído permanece `visibility=auto`, com `boxvideo=no` e
 `sub_margins=no`. `Del` executa `script-binding osc/visibility`; a alternância

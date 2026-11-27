@@ -48,6 +48,7 @@ public partial class MainForm
             GuiCommand.Current.ShowMenu += GuiCommand_ShowMenu;
 
             Player.Init(Handle, true);
+            Player.SetPropertyString(OscWindowTitleProperty, Text);
 
 #pragma warning disable CA2000 // Ownership is transferred to MediaTransportController, which disposes the service.
             _mediaTransport = new MediaTransportController(

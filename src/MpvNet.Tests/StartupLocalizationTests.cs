@@ -79,10 +79,29 @@ public sealed class StartupLocalizationTests
                 "language=portuguese-brazil\n", "", "--language=" + name));
     }
 
+    [Theory]
+    [InlineData("yes")]
+    [InlineData("no")]
+    public async Task OscReceivesTheSameNormalizedWindowTitleWithOrWithoutBorders(string border)
+    {
+        using TestDirectory mediaDirectory = new();
+        string media = NativePlaylistTitleTests.WriteWave(mediaDirectory.Path, "fixture.wav");
+        const string expected = "Título De Teste Final";
+        string actual = await ReadStartupProperty("user-data/mpvnet/window-title",
+            "language=portuguese-brazil\n", "", [
+                "--border=" + border, "--pause=yes", "--title=título.de_teste-final.mp4 - mpv", media
+            ], expected);
+        Assert.Equal(expected, actual);
+    }
+
     static Task<string> ReadStartupMessage(string frontendConfig, string mpvConfig, params string[] arguments) =>
         ReadStartupProperty("osd-msg1", frontendConfig, mpvConfig, arguments);
 
-    static async Task<string> ReadStartupProperty(string property, string frontendConfig, string mpvConfig, params string[] arguments)
+    static Task<string> ReadStartupProperty(string property, string frontendConfig, string mpvConfig, params string[] arguments) =>
+        ReadStartupProperty(property, frontendConfig, mpvConfig, arguments, expected: null);
+
+    static async Task<string> ReadStartupProperty(string property, string frontendConfig, string mpvConfig,
+        string[] arguments, string? expected)
     {
         using TestDirectory directory = new();
         File.WriteAllText(Path.Combine(directory.Path, "mpvnet.conf"), frontendConfig);
@@ -126,7 +145,10 @@ public sealed class StartupLocalizationTests
                     // publishes the translated script properties.
                     if (response.RootElement.GetProperty("error").GetString() != "success")
                         break;
-                    return response.RootElement.GetProperty("data").GetString()!;
+                    string actual = response.RootElement.GetProperty("data").GetString()!;
+                    if (expected == null || actual == expected)
+                        return actual;
+                    break;
                 }
                 await Task.Delay(20, timeout.Token);
             }

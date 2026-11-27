@@ -619,7 +619,11 @@ public partial class MainForm : Form
         else
             text = TitleHelp.NormalizeMediaTitle(text);
 
-        Text = text;
+        if (Text != text)
+        {
+            Text = text;
+            Player.SetPropertyString(OscWindowTitleProperty, Text);
+        }
     }
 
     void NormalizeLoadedMediaTitle()

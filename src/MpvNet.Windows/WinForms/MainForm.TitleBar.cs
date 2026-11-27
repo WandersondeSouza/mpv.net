@@ -2,6 +2,8 @@ namespace MpvNet.Windows.WinForms;
 
 public partial class MainForm
 {
+    const string OscWindowTitleProperty = "user-data/mpvnet/window-title";
+
     TitleBarFullscreenButton? _titleBarFullscreenButton;
     bool _titleBarActive = true;
 
