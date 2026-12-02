@@ -6,6 +6,8 @@ using System.Windows.Forms;
 using System.Windows.Interop;
 using System.Windows;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 
 using MpvNet.Extensions;
 using MpvNet.Windows.WinForms;
@@ -172,24 +174,67 @@ public partial class GuiCommand
     void ShowDemuxers() =>
         ShowTextWithEditor("Demuxers", Player.GetPropertyOsdString("demuxer-lavf-list").Replace(",", BR));
 
-    void CopyPlaybackDiagnostics()
+    internal const string PlaybackDiagnosticCommand = "copy-playback-diagnostics";
+
+    internal async void CopyPlaybackDiagnostics()
     {
-        string diagnostics = Player.GetPlaybackDiagnosticText();
+        if (MainForm.Instance is not { } form)
+            return;
+
         try
         {
-            System.Windows.Forms.Clipboard.SetText(diagnostics);
+            await CopyPlaybackDiagnosticsAsync(Player.RefreshPlaybackDiagnosticAsync, Player.GetPlaybackDiagnosticText,
+                System.Windows.Forms.Clipboard.SetText, ConfirmCopy,
+                () => Msg.ShowWarning(_("The clipboard is temporarily unavailable.")), form.InputLifetimeToken);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not copy the playback diagnostics.");
+        }
+
+        static void ConfirmCopy(bool refreshed)
+        {
+            string confirmation = _("Playback diagnostics copied.");
+            if (!refreshed || !Player.HasCurrentPlaybackDiagnostic ||
+                !Player.TryQueueCommand("show-text", confirmation, "2000"))
+                Msg.ShowInfo(confirmation);
+        }
+    }
+
+    internal static async Task CopyPlaybackDiagnosticsAsync(Func<Task<bool>> refresh, Func<bool, string> format,
+        Action<string> setClipboard, Action<bool> confirm, Action warnClipboard, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        bool refreshed;
+        try
+        {
+            refreshed = await refresh().WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (TimeoutException)
+        {
+            refreshed = false;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        try
+        {
+            setClipboard(format(!refreshed));
         }
         catch (ExternalException)
         {
-            Msg.ShowWarning(_("The clipboard is temporarily unavailable."));
+            warnClipboard();
             return;
         }
 
-        string confirmation = _("Playback diagnostics copied.");
-        if (Player.GetPropertyBool("idle-active", false))
-            Msg.ShowInfo(confirmation);
-        else
-            Player.CommandV("show-text", confirmation, "2000");
+        confirm(refreshed);
     }
 
     void OpenFromClipboard(IList<string> args)

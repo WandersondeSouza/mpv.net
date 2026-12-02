@@ -23,6 +23,7 @@ public partial class MainPlayer
     {
         if (snapshot.HookName == "on_unload" && snapshot.ReplyUserData == PlaybackDiagnosticUnloadHook)
         {
+            ReadDiagnosticSource();
             CapturePlaybackDiagnostic();
             return;
         }
@@ -35,7 +36,7 @@ public partial class MainPlayer
 
         if (snapshot.HookName == "on_preloaded" && snapshot.ReplyUserData == NetworkCachePreloadedHookUserData)
         {
-            ReadResolverCacheMetadata();
+            ReadDiagnosticSource();
             RefineNetworkCache();
             return;
         }
@@ -55,7 +56,7 @@ public partial class MainPlayer
 
     void ReadResolverCacheMetadata()
     {
-        if (_networkCacheSession is null || _resolverCacheMetadataRead ||
+        if (_resolverCacheMetadataRead ||
             !TryGetPropertyString("user-data/mpv/ytdl/json-subprocess-result/stdout", out string json))
             return;
         _resolverCacheMetadataRead = true;

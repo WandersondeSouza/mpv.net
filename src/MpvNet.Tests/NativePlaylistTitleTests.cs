@@ -419,6 +419,7 @@ public sealed class NativePlaylistTitleTests : IDisposable
             Assert.True(player.RegisterHook("on_load", MainPlayer.PlaylistTitleHookUserData, 5));
             Assert.True(player.RegisterHook("on_load", MainPlayer.NetworkCacheHookUserData, 50));
             Assert.True(player.RegisterHook("on_preloaded", MainPlayer.NetworkCachePreloadedHookUserData, 50));
+            player.ObservePlaybackDiagnosticPosition();
             player.ObserveProperty("playlist", player.ScheduleAutocreatedPlaylistNormalization);
             player.TrackEventTask(Task.Run(() => player.EventLoop(player.PlayerCancellationToken), TestContext.Current.CancellationToken));
             player.TrackEventTask(Task.Run(() => player.MainEventLoop(player.PlayerCancellationToken), TestContext.Current.CancellationToken));

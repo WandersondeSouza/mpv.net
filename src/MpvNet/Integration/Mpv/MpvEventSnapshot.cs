@@ -21,6 +21,7 @@ internal sealed class MpvEventSnapshot
     public string HookName { get; private set; } = "";
     public ulong HookId { get; private set; }
     public ulong ReplyUserData { get; private set; }
+    public string? CommandResult { get; private set; }
 
     public static MpvEventSnapshot Create(mpv_event nativeEvent)
     {
@@ -48,6 +49,16 @@ internal sealed class MpvEventSnapshot
                 mpv_event_end_file endFile = Marshal.PtrToStructure<mpv_event_end_file>(nativeEvent.data);
                 snapshot.EndFileReason = endFile.reason;
                 snapshot.EndFileError = endFile.error;
+                break;
+            case mpv_event_id.MPV_EVENT_COMMAND_REPLY:
+                snapshot.ReplyUserData = nativeEvent.reply_userdata;
+                if (nativeEvent.reply_userdata != 0 && nativeEvent.error >= 0 && nativeEvent.data != IntPtr.Zero)
+                {
+                    // mpv_event_command contains one mpv_node. Copy it before waiting for the next event.
+                    mpv_node result = Marshal.PtrToStructure<mpv_node>(nativeEvent.data);
+                    if (result.format == mpv_format.MPV_FORMAT_STRING)
+                        snapshot.CommandResult = ConvertFromUtf8(result.str);
+                }
                 break;
             case mpv_event_id.MPV_EVENT_PROPERTY_CHANGE:
                 mpv_event_property property = Marshal.PtrToStructure<mpv_event_property>(nativeEvent.data);

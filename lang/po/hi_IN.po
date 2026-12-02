@@ -2861,6 +2861,9 @@ msgstr "उपलब्ध नहीं"
 msgid "Last playback"
 msgstr "पिछला प्लेबैक"
 
+msgid "Last available sample"
+msgstr "अंतिम उपलब्ध नमूना"
+
 msgid "Current playback"
 msgstr "वर्तमान प्लेबैक"
 

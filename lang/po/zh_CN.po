@@ -2872,6 +2872,9 @@ msgstr "不可用"
 msgid "Last playback"
 msgstr "上次播放"
 
+msgid "Last available sample"
+msgstr "最近可用的采样"
+
 msgid "Current playback"
 msgstr "当前播放"
 

@@ -2873,6 +2873,9 @@ msgstr "Kullanılamıyor"
 msgid "Last playback"
 msgstr "Son oynatma"
 
+msgid "Last available sample"
+msgstr "Son kullanılabilir örnek"
+
 msgid "Current playback"
 msgstr "Geçerli oynatma"
 

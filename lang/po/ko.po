@@ -2871,6 +2871,9 @@ msgstr "사용할 수 없음"
 msgid "Last playback"
 msgstr "마지막 재생"
 
+msgid "Last available sample"
+msgstr "마지막으로 확보한 샘플"
+
 msgid "Current playback"
 msgstr "현재 재생"
 

@@ -209,7 +209,7 @@ public partial class MpvClient : IDisposable
                         OnSetPropertyReply();
                         break;
                     case mpv_event_id.MPV_EVENT_COMMAND_REPLY:
-                        OnCommandReply();
+                        OnCommandReply(snapshot);
                         break;
                     case mpv_event_id.MPV_EVENT_START_FILE:  // triggered before MPV_EVENT_FILE_LOADED
                         OnStartFile();
@@ -330,6 +330,7 @@ public partial class MpvClient : IDisposable
     protected virtual void OnGetPropertyReply() => GetPropertyReply?.Invoke();
     protected virtual void OnSetPropertyReply() => SetPropertyReply?.Invoke();
     protected virtual void OnCommandReply() => CommandReply?.Invoke();
+    internal virtual void OnCommandReply(MpvEventSnapshot data) => OnCommandReply();
     protected virtual void OnStartFile() => StartFile?.Invoke();
     protected virtual void OnVideoReconfig() => VideoReconfig?.Invoke();
     protected virtual void OnAudioReconfig() => AudioReconfig?.Invoke();
@@ -370,6 +371,23 @@ public partial class MpvClient : IDisposable
 
             if (err < 0)
                 HandleError(err, "error executing command: " + string.Join("\n", args));
+        }
+    }
+
+    public bool TryQueueCommand(params string[] args) => TryQueueCommand(0, args);
+
+    internal bool TryQueueCommand(ulong replyUserData, params string[] args)
+    {
+        if (!TryEnterNativeOperation(out IDisposable? operation))
+            return false;
+
+        using (operation)
+        {
+            if (Handle == IntPtr.Zero)
+                return false;
+
+            using UnmanagedStringArray command = new(args);
+            return mpv_command_async(Handle, replyUserData, command.Pointer) >= 0;
         }
     }
 

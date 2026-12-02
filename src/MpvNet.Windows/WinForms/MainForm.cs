@@ -1164,6 +1164,12 @@ public partial class MainForm : Form
             if (_closingInput || _managedResourcesDisposed)
                 return;
 
+            if (command == "script-message-to mpvnet " + GuiCommand.PlaybackDiagnosticCommand)
+            {
+                GuiCommand.Current.CopyPlaybackDiagnostics();
+                return;
+            }
+
             _menuCommandTasks.RemoveAll(task => task.IsCompleted);
             _menuCommandTasks.Add(BackgroundTaskRunner.RunAsync(cancellationToken =>
             {

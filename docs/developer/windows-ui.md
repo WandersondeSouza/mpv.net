@@ -414,6 +414,39 @@ DPI, RTL, outros idiomas e o checklist completo do player continuam independente
 
 ## Registros de validação
 
+### Ajustes do diagnóstico de reprodução — 02/12/2026
+
+Build Release x64 no Windows 11 build 26300.10075, SDK .NET 10.0.404 e
+libmpv da revisão `bcde6b93cc`. A [auditoria de referência](../quality/reports/2026-12-02-baseline.md)
+registra os endereços de código e os resultados anteriores.
+
+- **Fixtures.** Os 1.127 testes xUnit passaram. Os [casos do diagnóstico](../../src/MpvNet.Tests/PlaybackDiagnosticTests.cs)
+  cobrem desativação de áudio e vídeo, amostra após descarregar, live com e sem
+  cache automático, VOD, HTTP sem evidência de live, troca de item, resposta
+  tardia, falha da área de transferência e fechamento com solicitação pendente.
+- **Desktop e SMTC.** A ação no menu personalizado em português copiou para a
+  área de transferência do Windows. A cópia após `aid=no` passou de AAC a
+  **Indisponível**. O HTTP com resolvedor simulado passou de categorias
+  divergentes para **Transmissão ao vivo** nos dois estados do cache. No SMTC,
+  a rádio ICY local publicou dois títulos na mesma URL. Foram exercitados
+  tela cheia, substituições rápidas e navegação. A mensagem de clique da
+  miniatura alternou Play/Pause, atualizou os controles do SMTC e foi
+  ignorada após parar o item. O fim natural de um WAV sintético confirmou
+  a remoção da sessão e dos metadados do SMTC.
+- **MSIX.** O WAP gerou um x64 local sem assinatura. O pacote passou na
+  inspeção de conteúdo, incluindo os 19 catálogos. A validação do build novo
+  em um MSIX instalado fica pendente.
+
+A cobertura x64 com Microsoft.CodeCoverage.Console 18.12.0.0 incluiu
+`mpvnet.dll` e `libmpvnet.dll`. Contra a referência `25ed7597`, a suíte
+cobriu 333 de 394 linhas executáveis do diff, ante 248 de 292 na auditoria.
+`GuiCommand.cs` passou de 0/12 a 16/32. Na coleta xUnit, `MainForm.MediaTransport.cs`
+ficou em 79/99 e `MainForm.Taskbar.cs`, em 0/4. O ensaio desktop exercitou
+o caminho da miniatura separadamente. O diff deste lote cobre 119/150 linhas.
+Os apontamentos de formatação mantiveram a contagem do baseline, inclusive o
+fim de linha já sinalizado em `GuiCommand.Commands.cs`. `git diff --check`
+e as verificações de localização passaram.
+
 ### Atualização periódica do SMTC — 02/12/2026
 
 Instrumentação temporária comparou o build Release x64 da revisão `25ed7597`

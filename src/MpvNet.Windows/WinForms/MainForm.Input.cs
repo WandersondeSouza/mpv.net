@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Globalization;
+using System.Threading;
 using System.Windows.Forms;
 
 using MpvNet.Windows.UI;
@@ -12,6 +13,7 @@ public partial class MainForm
     System.Windows.Forms.Timer? _videoClickTimer;
     long _scheduledVideoClick;
     bool _closingInput;
+    internal CancellationToken InputLifetimeToken => _closingInput ? new(canceled: true) : _lifetimeCancellation.Token;
     Point _videoClickPosition;
 
     void BeginVideoClick()

@@ -42,6 +42,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\MpvNet\MpvNet.csproj" />
 		<ProjectReference Include="..\NGettext.Wpf\NGettext.Wpf.csproj" />
+		<InternalsVisibleTo Include="MpvNet.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>

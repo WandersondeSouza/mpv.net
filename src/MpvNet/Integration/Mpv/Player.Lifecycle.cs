@@ -26,6 +26,7 @@ public partial class MainPlayer
             client.BeginShutdown();
 
         _playerCancellation.Cancel();
+        CancelPlaybackDiagnosticRefresh();
         Task[] playerTasks;
         lock (_playerTasksLock)
             playerTasks = [.. _playerTasks];

@@ -295,12 +295,21 @@ automática e para a fotografia estável de uma playlist nativa.
 
 ### Resumo de diagnóstico no build padrão
 
-**Ajuda → Copiar diagnóstico da reprodução** lê as propriedades permitidas
-do item atual sob demanda. `file-loaded` e `on_unload` capturam amostras para
-preservar os dados disponíveis antes do descarregamento. O loop de eventos
-registra somente a categoria dos avisos e erros reconhecidos para o resumo.
-`end-file` identifica a última reprodução e `start-file` inicia uma amostra
-sem o erro anterior. Consulte o [exemplo de saída](../logging.md#copiar-diagnóstico-da-reprodução).
+**Ajuda → Copiar diagnóstico da reprodução** solicita ao libmpv uma única
+leitura assíncrona das propriedades permitidas do item atual. O loop de
+eventos valida a entrada de playlist e a geração antes de publicar a resposta.
+Se a leitura exceder 250 ms ou falhar, a janela copia a amostra disponível e
+identifica o reaproveitamento. O fechamento cancela a cópia pendente. A
+confirmação depende do sucesso da área de transferência e usa um comando OSD
+assíncrono durante a reprodução quando a amostra foi atualizada.
+
+`file-loaded` e `on_unload` capturam amostras para preservar os dados antes
+do descarregamento. Uma seleção explícita `aid=no` ou `vid=no` limpa o campo
+correspondente. O loop de eventos registra somente a categoria dos avisos e
+erros reconhecidos. `end-file` identifica a última reprodução e `start-file`
+inicia uma amostra sem os dados do item anterior. Os hooks usam o resultado do
+resolvedor do item para classificar live ou yt-dlp, mesmo com cache automático
+desligado. Consulte o [exemplo de saída](../logging.md#copiar-diagnóstico-da-reprodução).
 
 ### Resolução de páginas de mídia
 

@@ -2862,6 +2862,9 @@ msgstr "Няма данни"
 msgid "Last playback"
 msgstr "Последно възпроизвеждане"
 
+msgid "Last available sample"
+msgstr "Последна налична извадка"
+
 msgid "Current playback"
 msgstr "Текущо възпроизвеждане"
 

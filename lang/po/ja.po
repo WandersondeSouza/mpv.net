@@ -2871,6 +2871,9 @@ msgstr "取得できません"
 msgid "Last playback"
 msgstr "前回の再生"
 
+msgid "Last available sample"
+msgstr "取得済みの最新サンプル"
+
 msgid "Current playback"
 msgstr "現在の再生"
 

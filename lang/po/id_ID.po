@@ -2861,6 +2861,9 @@ msgstr "Tidak tersedia"
 msgid "Last playback"
 msgstr "Pemutaran terakhir"
 
+msgid "Last available sample"
+msgstr "Sampel terakhir yang tersedia"
+
 msgid "Current playback"
 msgstr "Pemutaran saat ini"
 

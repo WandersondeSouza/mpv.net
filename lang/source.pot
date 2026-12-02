@@ -2869,6 +2869,9 @@ msgstr ""
 msgid "Last playback"
 msgstr ""
 
+msgid "Last available sample"
+msgstr ""
+
 msgid "Current playback"
 msgstr ""
 

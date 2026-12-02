@@ -9,7 +9,8 @@ diagnóstico.
 No menu de contexto, selecione **Ajuda → Copiar diagnóstico da reprodução**.
 A ação está disponível durante a reprodução e depois de uma falha, no build
 padrão e no pacote da Microsoft Store, com `debug-mode=no`.
-Uma confirmação aparece após a cópia.
+Uma confirmação aparece após a cópia. Se a área de transferência estiver
+indisponível, o player exibe um aviso.
 
 O resumo inclui versão do player, variante carregada do libmpv, categoria da
 origem, estado, tempos, identificadores de codec, métricas de buffering e
@@ -30,8 +31,12 @@ Buffering: Sim | Em buffer: 0,4 s | Taxa de entrada: Indisponível
 
 O buffering indica espera por dados e pode ocorrer sem erro reportado.
 Uma taxa de entrada indisponível difere de uma taxa medida de 0 B/s.
-Depois de descarregar o item, o resumo usa a última amostra disponível.
-Ao abrir outro item, o resumo começa com o estado da nova reprodução.
+Se o libmpv demorar a responder ou a atualização falhar, o resumo do item
+atual indica **Última amostra disponível**. Depois de descarregar o item, o
+resumo identifica a **Última reprodução**. Ao abrir outro item, o resumo começa
+com o estado da nova reprodução. Uma faixa de áudio ou vídeo desativada aparece
+como **Indisponível**. Quando o resolvedor identifica uma live, a categoria do
+resumo independe do cache automático.
 
 ## Coletar um log
 

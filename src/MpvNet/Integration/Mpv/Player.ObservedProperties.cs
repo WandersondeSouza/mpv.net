@@ -4,6 +4,7 @@ public partial class MainPlayer
 {
     void ConfigureObservedProperties()
     {
+        ObservePlaybackDiagnosticPosition();
         ObservePropertyBool("paused-for-cache", OnCacheBufferingChanged);
         ObservePropertyDouble("demuxer-cache-duration", _ => AdaptNetworkCache());
         ObservePropertyBool("pause", value => {

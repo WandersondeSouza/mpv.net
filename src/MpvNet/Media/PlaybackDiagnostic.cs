@@ -20,6 +20,9 @@ internal sealed record PlaybackDiagnostic(
     bool IsLast = false)
 {
     internal string? PlaylistEntryId { get; init; }
+    internal long Generation { get; init; }
+    internal bool ShowsNetworkMetrics => Source is PlaybackDiagnosticSource.Http or PlaybackDiagnosticSource.Network or
+        PlaybackDiagnosticSource.Live or PlaybackDiagnosticSource.Extractor;
 
     internal static PlaybackDiagnosticSource ClassifySource(string path, bool live = false, bool extractor = false)
     {
@@ -28,7 +31,7 @@ internal sealed record PlaybackDiagnostic(
         {
             if (live || input.NetworkKind is NetworkMediaKind.Rtsp or NetworkMediaKind.Rtmp or NetworkMediaKind.DatagramLive)
                 return PlaybackDiagnosticSource.Live;
-            if (extractor || input.Scheme == "ytdl")
+            if (input.Scheme == "ytdl" || extractor && input.Scheme is "http" or "https")
                 return PlaybackDiagnosticSource.Extractor;
             return input.Scheme is "http" or "https" ? PlaybackDiagnosticSource.Http : PlaybackDiagnosticSource.Network;
         }
@@ -37,7 +40,7 @@ internal sealed record PlaybackDiagnostic(
             ? PlaybackDiagnosticSource.LocalFile : PlaybackDiagnosticSource.Unknown;
     }
 
-    internal static string Format(Version version, bool usesV3, PlaybackDiagnostic? sample)
+    internal static string Format(Version version, bool usesV3, PlaybackDiagnostic? sample, bool reused = false)
     {
         string header = $"MPV.NET Media Player {version} | libmpv: {(usesV3 ? "x86_64-v3" : "x86_64")}";
         if (sample is null)
@@ -45,6 +48,8 @@ internal sealed record PlaybackDiagnostic(
 
         string unavailable = _("Unavailable");
         string scope = sample.IsLast ? _("Last playback") : _("Current playback");
+        if (reused && !sample.IsLast)
+            scope += $" ({_("Last available sample")})";
         string source = sample.Source switch
         {
             PlaybackDiagnosticSource.LocalFile => _("Local file"),
@@ -77,8 +82,7 @@ internal sealed record PlaybackDiagnostic(
             $"{_("Position")}: {Number(sample.Position, "s")} | {_("Duration")}: {Number(sample.Duration, "s")}",
             $"{_("Audio")}: {Codec(sample.AudioCodec) ?? unavailable} | {_("Video")}: {Codec(sample.VideoCodec) ?? unavailable}"
         ];
-        if (sample.Source is PlaybackDiagnosticSource.Http or PlaybackDiagnosticSource.Network or
-            PlaybackDiagnosticSource.Live or PlaybackDiagnosticSource.Extractor)
+        if (sample.ShowsNetworkMetrics)
         {
             string buffering = sample.Buffering is bool active ? (active ? _("Yes") : _("No")) : unavailable;
             lines.Add($"{_("Buffering")}: {buffering} | {_("Buffered")}: {Number(sample.BufferedSeconds, "s")} | {_("Input rate")}: {Number(sample.InputBytesPerSecond, "B/s")}");

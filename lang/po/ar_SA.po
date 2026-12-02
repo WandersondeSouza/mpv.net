@@ -2861,6 +2861,9 @@ msgstr "غير متاح"
 msgid "Last playback"
 msgstr "آخر تشغيل"
 
+msgid "Last available sample"
+msgstr "آخر عينة متاحة"
+
 msgid "Current playback"
 msgstr "التشغيل الحالي"
 

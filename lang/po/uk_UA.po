@@ -2861,6 +2861,9 @@ msgstr "Недоступно"
 msgid "Last playback"
 msgstr "Останнє відтворення"
 
+msgid "Last available sample"
+msgstr "Останні доступні дані"
+
 msgid "Current playback"
 msgstr "Поточне відтворення"
 

@@ -217,7 +217,7 @@ public sealed class NetworkCacheNativeTests
     }
 
     // Real loopback HTTP, supporting FFmpeg's byte-range requests. No external service.
-    sealed class LocalMediaServer : IAsyncDisposable
+    internal sealed class LocalMediaServer : IAsyncDisposable
     {
         readonly TcpListener _listener = new(IPAddress.Loopback, 0);
         readonly CancellationTokenSource _stop = new();

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Threading.Tasks;
 
 using MpvNet.Native;
 
@@ -9,14 +10,47 @@ namespace MpvNet;
 public partial class MainPlayer
 {
     internal const ulong PlaybackDiagnosticUnloadHook = 7;
+    const ulong PlaybackDiagnosticReply = 1;
+    const string PlaybackProperties = "${=time-pos:}\n${=duration:}\n${=pause:}\n${=core-idle:}\n" +
+        "${=options/aid:}\n${=current-tracks/audio/codec:}\n${=options/vid:}\n${=current-tracks/video/codec:}";
+    const string NetworkProperties = "\n${=paused-for-cache:}\n${=demuxer-cache-duration:}\n${=cache-speed:}";
 
     // The libmpv event loop is the only writer. The UI reads an immutable snapshot.
     volatile PlaybackDiagnostic? _playbackDiagnostic;
+    volatile int _diagnosticPlaylistPosition = -1;
+    long _diagnosticGeneration;
+    readonly object _diagnosticRequestLock = new();
+    (long Generation, TaskCompletionSource<bool> Completion)? _diagnosticRequest;
 
-    void StartPlaybackDiagnostic(string path) => _playbackDiagnostic = new(PlaybackDiagnostic.ClassifySource(path))
+    void StartPlaybackDiagnostic(string path)
     {
-        PlaylistEntryId = GetPlayingEntryId()
-    };
+        _diagnosticPlaylistPosition = GetPropertyInt("playlist-playing-pos");
+        _playbackDiagnostic = new(PlaybackDiagnostic.ClassifySource(path))
+        {
+            Generation = ++_diagnosticGeneration,
+            PlaylistEntryId = ReadPlayingEntryId(_diagnosticPlaylistPosition)
+        };
+    }
+
+    internal void ObservePlaybackDiagnosticPosition() =>
+        ObservePropertyInt("playlist-playing-pos", position => _diagnosticPlaylistPosition = position);
+
+    void ReadDiagnosticSource()
+    {
+        var sample = _playbackDiagnostic;
+        bool currentNetworkItem = sample is { IsLast: false, ShowsNetworkMetrics: true, PlaylistEntryId: not null } &&
+            sample.PlaylistEntryId == ReadPlayingEntryId(GetPropertyInt("playlist-playing-pos"));
+        if (_networkCacheSession is not null || currentNetworkItem)
+            ReadResolverCacheMetadata();
+        if (!currentNetworkItem || sample is null)
+            return;
+
+        bool live = sample.Source == PlaybackDiagnosticSource.Live || _resolverCacheMetadata.Live == true ||
+            PlaybackDiagnostic.ClassifySource(GetPropertyString("stream-open-filename")) == PlaybackDiagnosticSource.Live;
+        bool extractor = sample.Source == PlaybackDiagnosticSource.Extractor || _resolverCacheMetadataRead ||
+            TryGetPropertyString("user-data/mpv/ytdl/json-subprocess-result/status", out string _);
+        _playbackDiagnostic = sample with { Source = PlaybackDiagnostic.ClassifySource(Path, live, extractor) };
+    }
 
     void RecordPlaybackDiagnosticFailure(StreamingFailureCategory category)
     {
@@ -26,8 +60,13 @@ public partial class MainPlayer
 
     void CapturePlaybackDiagnostic()
     {
-        if (_playbackDiagnostic is { IsLast: false } sample)
-            _playbackDiagnostic = ReadPlaybackDiagnostic(sample);
+        if (_playbackDiagnostic is not { IsLast: false, PlaylistEntryId: not null } sample)
+            return;
+
+        int position = GetPropertyInt("playlist-playing-pos");
+        if (position >= 0 && ParsePlaybackDiagnostic(sample,
+            Expand(BuildDiagnosticExpansion(sample, position))) is { } refreshed)
+            _playbackDiagnostic = refreshed;
     }
 
     void EndPlaybackDiagnostic(mpv_end_file_reason reason, string errorText)
@@ -50,67 +89,111 @@ public partial class MainPlayer
         };
     }
 
-    public string GetPlaybackDiagnosticText()
+    public Task<bool> RefreshPlaybackDiagnosticAsync()
     {
-        PlaybackDiagnostic? sample = _playbackDiagnostic;
-        if (sample is { PlaylistEntryId: { } entryId } && entryId == GetPlayingEntryId())
-        {
-            PlaybackDiagnostic current = ReadPlaybackDiagnostic(sample);
-            sample = entryId == GetPlayingEntryId() && ReferenceEquals(sample, _playbackDiagnostic)
-                ? current : _playbackDiagnostic;
-        }
+        if (_playbackDiagnostic is not { IsLast: false } sample)
+            return Task.FromResult(true);
 
-        return PlaybackDiagnostic.Format(AppInfo.Version,
-            LibMpvRuntime.Diagnostics.LoadedFile == LibMpvLibraryLoader.X86_64V3FileName, sample);
+        int position = _diagnosticPlaylistPosition;
+        if (position < 0 || sample.PlaylistEntryId is null)
+            return Task.FromResult(false);
+
+        lock (_diagnosticRequestLock)
+        {
+            // Keep at most one native request outstanding when the core or event loop is delayed.
+            if (_diagnosticRequest is { } pending)
+                return pending.Generation == sample.Generation ? pending.Completion.Task : Task.FromResult(false);
+
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!TryQueueCommand(PlaybackDiagnosticReply, "expand-text", BuildDiagnosticExpansion(sample, position)))
+                return Task.FromResult(false);
+
+            _diagnosticRequest = (sample.Generation, completion);
+            return completion.Task;
+        }
     }
 
-    string? GetPlayingEntryId() =>
-        TryGetPropertyString("playlist-playing-pos", out string position) &&
-        int.TryParse(position, NumberStyles.None, CultureInfo.InvariantCulture, out int _) &&
-        TryGetPropertyString($"playlist/{position}/id", out string id) ? id : null;
-
-    PlaybackDiagnostic ReadPlaybackDiagnostic(PlaybackDiagnostic snapshot)
+    internal void CancelPlaybackDiagnosticRefresh()
     {
-        PlaybackDiagnosticSource source = snapshot.Source;
-        bool online = source is PlaybackDiagnosticSource.Http or PlaybackDiagnosticSource.Network or
-            PlaybackDiagnosticSource.Live or PlaybackDiagnosticSource.Extractor;
-        if (online)
+        lock (_diagnosticRequestLock)
         {
-            if (_networkCacheMedia.IsLive)
-                source = PlaybackDiagnosticSource.Live;
-            else if (source == PlaybackDiagnosticSource.Http &&
-                TryGetPropertyString("user-data/mpv/ytdl/json-subprocess-result/status", out string _))
-                source = PlaybackDiagnosticSource.Extractor;
+            _diagnosticRequest?.Completion.TrySetResult(false);
+            _diagnosticRequest = null;
+        }
+    }
+
+    internal override void OnCommandReply(MpvEventSnapshot data)
+    {
+        if (data.ReplyUserData != PlaybackDiagnosticReply)
+        {
+            base.OnCommandReply(data);
+            return;
         }
 
-        double? position = ReadDiagnosticNumber("time-pos");
-        bool? buffering = online ? ReadDiagnosticFlag("paused-for-cache") : null;
-        var state = ReadDiagnosticFlag("pause") == true && position.HasValue ? PlaybackDiagnosticState.Paused
-            : buffering == true || ReadDiagnosticFlag("core-idle") == true && position.HasValue
+        lock (_diagnosticRequestLock)
+        {
+            if (_diagnosticRequest is not { } request)
+                return;
+
+            bool updated = false;
+            if (_playbackDiagnostic is { IsLast: false } sample && sample.Generation == request.Generation &&
+                ParsePlaybackDiagnostic(sample, data.CommandResult) is { } refreshed)
+            {
+                _playbackDiagnostic = refreshed;
+                updated = true;
+            }
+
+            _diagnosticRequest = null;
+            request.Completion.TrySetResult(updated);
+        }
+    }
+
+    public bool HasCurrentPlaybackDiagnostic => _playbackDiagnostic is { IsLast: false };
+
+    public string GetPlaybackDiagnosticText() => GetPlaybackDiagnosticText(reused: false);
+
+    public string GetPlaybackDiagnosticText(bool reused) => PlaybackDiagnostic.Format(AppInfo.Version,
+        LibMpvRuntime.Diagnostics.LoadedFile == LibMpvLibraryLoader.X86_64V3FileName, _playbackDiagnostic, reused);
+
+    string? ReadPlayingEntryId(int position) => position >= 0 &&
+        TryGetPropertyString($"playlist/{position}/id", out string id) ? id : null;
+
+    static string BuildDiagnosticExpansion(PlaybackDiagnostic sample, int position) =>
+        string.Create(CultureInfo.InvariantCulture, $"${{?=playlist-playing-pos=={position}:${{=playlist/{position}/id:}}}}\n") +
+        PlaybackProperties + (sample.ShowsNetworkMetrics ? NetworkProperties : "");
+
+    static PlaybackDiagnostic? ParsePlaybackDiagnostic(PlaybackDiagnostic snapshot, string? result)
+    {
+        bool online = snapshot.ShowsNetworkMetrics;
+        string[]? values = result?.Split('\n');
+        if (values is not [var entryId, var time, var duration, var paused, var idle,
+            var audioSelection, var audioCodec, var videoSelection, var videoCodec, ..] ||
+            values.Length != (online ? 12 : 9) || entryId != snapshot.PlaylistEntryId)
+            return null;
+
+        double? position = ReadDiagnosticNumber(time);
+        bool? buffering = online ? ReadDiagnosticFlag(values[9]) : null;
+        var state = paused == "yes" && position.HasValue ? PlaybackDiagnosticState.Paused
+            : buffering == true || idle == "yes" && position.HasValue
                 ? PlaybackDiagnosticState.Waiting
                 : position.HasValue ? PlaybackDiagnosticState.Playing : snapshot.State;
         return snapshot with
         {
-            Source = source,
             State = state,
             Position = position ?? snapshot.Position,
-            Duration = ReadDiagnosticNumber("duration") ?? snapshot.Duration,
-            AudioCodec = ReadDiagnosticCodec("current-tracks/audio/codec") ?? snapshot.AudioCodec,
-            VideoCodec = ReadDiagnosticCodec("current-tracks/video/codec") ?? snapshot.VideoCodec,
+            Duration = ReadDiagnosticNumber(duration) ?? snapshot.Duration,
+            AudioCodec = audioSelection == "no" ? null : PlaybackDiagnostic.Codec(audioCodec) ?? snapshot.AudioCodec,
+            VideoCodec = videoSelection == "no" ? null : PlaybackDiagnostic.Codec(videoCodec) ?? snapshot.VideoCodec,
             Buffering = buffering,
-            BufferedSeconds = online ? ReadDiagnosticNumber("demuxer-cache-duration") : null,
-            InputBytesPerSecond = online ? ReadDiagnosticNumber("cache-speed") : null
+            BufferedSeconds = online ? ReadDiagnosticNumber(values[10]) : null,
+            InputBytesPerSecond = online ? ReadDiagnosticNumber(values[11]) : null
         };
     }
 
-    double? ReadDiagnosticNumber(string property) =>
-        TryGetPropertyString(property, out string text) &&
+    static double? ReadDiagnosticNumber(string text) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) &&
         double.IsFinite(value) && value >= 0 ? value : null;
 
-    bool? ReadDiagnosticFlag(string property) =>
-        TryGetPropertyString(property, out string text) ? text switch { "yes" => true, "no" => false, _ => null } : null;
-
-    string? ReadDiagnosticCodec(string property) =>
-        TryGetPropertyString(property, out string value) ? PlaybackDiagnostic.Codec(value) : null;
+    static bool? ReadDiagnosticFlag(string text) =>
+        text switch { "yes" => true, "no" => false, _ => null };
 }

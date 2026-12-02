@@ -2871,6 +2871,9 @@ msgstr "Niedostępne"
 msgid "Last playback"
 msgstr "Ostatnie odtwarzanie"
 
+msgid "Last available sample"
+msgstr "Ostatnia dostępna próbka"
+
 msgid "Current playback"
 msgstr "Bieżące odtwarzanie"
 
