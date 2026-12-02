@@ -2845,3 +2845,78 @@ msgstr "स्वचालित स्ट्रीमिंग कैश"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "स्ट्रीमिंग कैश को स्वचालित रूप से समायोजित करता है। स्पष्ट रूप से दिए गए mpv विकल्पों को प्राथमिकता मिलती है। बदलाव अगले मीडिया आइटम पर लागू होते हैं।"
+
+msgid "Copy playback diagnostics"
+msgstr "प्लेबैक निदान कॉपी करें"
+
+msgid "Playback diagnostics copied."
+msgstr "प्लेबैक निदान कॉपी किया गया।"
+
+msgid "No playback information available."
+msgstr "प्लेबैक की कोई जानकारी उपलब्ध नहीं है।"
+
+msgid "Unavailable"
+msgstr "उपलब्ध नहीं"
+
+msgid "Last playback"
+msgstr "पिछला प्लेबैक"
+
+msgid "Current playback"
+msgstr "वर्तमान प्लेबैक"
+
+msgid "Local file"
+msgstr "स्थानीय फ़ाइल"
+
+msgid "HTTP stream"
+msgstr "HTTP स्ट्रीम"
+
+msgid "Network stream"
+msgstr "नेटवर्क स्ट्रीम"
+
+msgid "Live stream"
+msgstr "लाइव स्ट्रीम"
+
+msgid "Loading"
+msgstr "लोड हो रहा है"
+
+msgid "Playing"
+msgstr "चल रहा है"
+
+msgid "Paused"
+msgstr "रुका हुआ है"
+
+msgid "Waiting"
+msgstr "प्रतीक्षा में"
+
+msgid "Ended"
+msgstr "समाप्त"
+
+msgid "Failed"
+msgstr "विफल"
+
+msgid "Stopped"
+msgstr "बंद"
+
+msgid "No error reported"
+msgstr "कोई त्रुटि दर्ज नहीं हुई"
+
+msgid "Unknown cause"
+msgstr "कारण अज्ञात है"
+
+msgid "Position"
+msgstr "स्थिति"
+
+msgid "Duration"
+msgstr "अवधि"
+
+msgid "Buffering"
+msgstr "बफ़र हो रहा है"
+
+msgid "Buffered"
+msgstr "बफ़र में"
+
+msgid "Input rate"
+msgstr "इनपुट दर"
+
+msgid "Last reported error"
+msgstr "अंतिम दर्ज त्रुटि"

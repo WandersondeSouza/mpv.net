@@ -255,6 +255,7 @@ public partial class MainPlayer
         RegisterHook("on_load", PlaylistTitleHookUserData, 5);
         RegisterHook("on_load", NetworkCacheHookUserData, 50);
         RegisterHook("on_preloaded", NetworkCachePreloadedHookUserData, 50);
+        RegisterHook("on_unload", PlaybackDiagnosticUnloadHook, 50);
 
         if (formHandle != IntPtr.Zero)
             TrackEventTask(Task.Run(() => EventLoop(PlayerCancellationToken), PlayerCancellationToken));

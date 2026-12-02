@@ -24,6 +24,8 @@ public partial class MainPlayer
         {
             _lastStreamingFailure = diagnostic;
         }
+        if (diagnostic is not null && data.LogLevel <= mpv_log_level.MPV_LOG_LEVEL_WARN)
+            RecordPlaybackDiagnosticFailure(diagnostic.Category);
 
         // These errors can leave playback running without an end-file ERROR.
         // Keep one summary per category/item in diagnostic builds, without flooding
@@ -58,6 +60,7 @@ public partial class MainPlayer
             CancelLiveStreamRecovery();
 
         string errorText = GetError((mpv_error)data.EndFileError);
+        EndPlaybackDiagnostic(reason, errorText);
         string failedPath = GetPropertyString("path");
         int failedPosition = GetPropertyInt("playlist-pos");
         int playlistCount = GetPropertyInt("playlist-count");
@@ -114,6 +117,7 @@ public partial class MainPlayer
         _ytDlpDiagnosticOutputLogged = false;
         ResetNetworkCacheSession();
         Path = GetPropertyString("path");
+        StartPlaybackDiagnostic(Path);
         NetworkCacheResolution resolution = NetworkCachePolicy.Resolve(Path);
         Log.Debug($"mpv start-file event. path='{Log.SafeValue(Path)}', playlistPos={GetPropertyInt("playlist-pos")}, playlistCount={GetPropertyInt("playlist-count")}, cacheKind={resolution.Kind}, cacheProfile={resolution.Profile}, cacheEnabled={resolution.IsEnabled}");
         base.OnStartFile();
@@ -148,6 +152,7 @@ public partial class MainPlayer
         Duration = GetSafeDuration();
         _currentMediaWasLoaded = true;
         RefineNetworkCache();
+        CapturePlaybackDiagnostic();
         LogYtDlpDiagnosticOutput();
         LogNetworkCacheState("file-loaded");
         Log.Debug($"mpv file-loaded event. path='{Log.SafeValue(GetPropertyString("path"))}', duration={Duration}, mediaTitle='{Log.SafeValue(GetPropertyString("media-title"))}'");

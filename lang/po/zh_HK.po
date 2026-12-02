@@ -2845,3 +2845,78 @@ msgstr "自動串流快取"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "自動調整串流快取。明確設定的 mpv 選項優先。變更會套用至下一個媒體項目。"
+
+msgid "Copy playback diagnostics"
+msgstr "複製播放診斷"
+
+msgid "Playback diagnostics copied."
+msgstr "已複製播放診斷。"
+
+msgid "No playback information available."
+msgstr "沒有可用的播放資料。"
+
+msgid "Unavailable"
+msgstr "無法取得"
+
+msgid "Last playback"
+msgstr "上次播放"
+
+msgid "Current playback"
+msgstr "目前播放"
+
+msgid "Local file"
+msgstr "本機檔案"
+
+msgid "HTTP stream"
+msgstr "HTTP 串流"
+
+msgid "Network stream"
+msgstr "網絡串流"
+
+msgid "Live stream"
+msgstr "直播"
+
+msgid "Loading"
+msgstr "載入中"
+
+msgid "Playing"
+msgstr "播放中"
+
+msgid "Paused"
+msgstr "已暫停"
+
+msgid "Waiting"
+msgstr "等候中"
+
+msgid "Ended"
+msgstr "已結束"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "No error reported"
+msgstr "未有錯誤報告"
+
+msgid "Unknown cause"
+msgstr "原因不明"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Duration"
+msgstr "長度"
+
+msgid "Buffering"
+msgstr "緩衝中"
+
+msgid "Buffered"
+msgstr "已緩衝"
+
+msgid "Input rate"
+msgstr "輸入速率"
+
+msgid "Last reported error"
+msgstr "最近報告的錯誤"

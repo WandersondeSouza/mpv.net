@@ -2857,3 +2857,78 @@ msgstr "Otomatik akış önbelleği"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Akış önbelleğini otomatik olarak uyarlar. Açıkça belirtilen mpv seçenekleri önceliklidir. Değişiklikler sonraki medya öğesine uygulanır."
+
+msgid "Copy playback diagnostics"
+msgstr "Oynatma tanı bilgilerini kopyala"
+
+msgid "Playback diagnostics copied."
+msgstr "Oynatma tanı bilgileri kopyalandı."
+
+msgid "No playback information available."
+msgstr "Oynatma bilgisi yok."
+
+msgid "Unavailable"
+msgstr "Kullanılamıyor"
+
+msgid "Last playback"
+msgstr "Son oynatma"
+
+msgid "Current playback"
+msgstr "Geçerli oynatma"
+
+msgid "Local file"
+msgstr "Yerel dosya"
+
+msgid "HTTP stream"
+msgstr "HTTP akışı"
+
+msgid "Network stream"
+msgstr "Ağ akışı"
+
+msgid "Live stream"
+msgstr "Canlı yayın"
+
+msgid "Loading"
+msgstr "Yükleniyor"
+
+msgid "Playing"
+msgstr "Oynatılıyor"
+
+msgid "Paused"
+msgstr "Duraklatıldı"
+
+msgid "Waiting"
+msgstr "Bekleniyor"
+
+msgid "Ended"
+msgstr "Tamamlandı"
+
+msgid "Failed"
+msgstr "Başarısız"
+
+msgid "Stopped"
+msgstr "Durduruldu"
+
+msgid "No error reported"
+msgstr "Hata bildirilmedi"
+
+msgid "Unknown cause"
+msgstr "Neden bilinmiyor"
+
+msgid "Position"
+msgstr "Konum"
+
+msgid "Duration"
+msgstr "Süre"
+
+msgid "Buffering"
+msgstr "Arabelleğe alınıyor"
+
+msgid "Buffered"
+msgstr "Arabellekte"
+
+msgid "Input rate"
+msgstr "Giriş hızı"
+
+msgid "Last reported error"
+msgstr "Bildirilen son hata"

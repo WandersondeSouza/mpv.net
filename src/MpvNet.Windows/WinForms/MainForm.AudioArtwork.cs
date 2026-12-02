@@ -71,9 +71,9 @@ public partial class MainForm
         }
     }
 
-    MediaTransportSnapshot ResolveAudioArtwork(MediaTransportSnapshot snapshot)
+    MediaTransportSnapshot ResolveAudioArtwork(MediaTransportSnapshot snapshot, long generation)
     {
-        if (!_audioArtworkPlaybackReady)
+        if (!_audioArtworkPlaybackReady || !IsCurrentMediaTransportGeneration(generation))
             return snapshot;
         if (snapshot.Metadata is not { MediaType: MediaTransportMediaType.Music } metadata)
         {
@@ -118,7 +118,6 @@ public partial class MainForm
             _audioArtworkRequest = request;
             _audioArtworkPath = null;
             Player.SetPropertyString("user-data/mpvnet/audio-artwork-source", "none");
-            long generation = Interlocked.Read(ref _mediaTransportGeneration);
             _onlineAudioArtwork ??= new(_audioArtworkCache);
             var resolver = new AudioArtworkResolver(_audioArtworkCache, _onlineAudioArtwork);
             var cancellationSource = new CancellationTokenSource();
@@ -152,7 +151,7 @@ public partial class MainForm
                         Player.SetPropertyString("user-data/mpvnet/audio-artwork-source", result.Source);
                         if (result.AddToPlayer && request.AllowAdd)
                             Player.AddAlbumArtwork(result.Path);
-                        UpdateMediaTransport();
+                        UpdateMediaTransport(MediaTransportChange.Artwork);
                     });
                 }
                 catch (OperationCanceledException) { }

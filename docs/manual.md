@@ -271,6 +271,10 @@ do mpv continuam disponíveis. Veja também os
 
 ## Suporte
 
+- No menu de contexto, use **Ajuda → Copiar diagnóstico da reprodução**.
+  O resumo mostra o item atual ou a última reprodução depois que a mídia
+  é descarregada, inclusive após uma falha. Consulte os
+  [campos incluídos no resumo](logging.md#copiar-diagnóstico-da-reprodução).
 - [Relatar problemas ou sugerir melhorias](https://github.com/WandersondeSouza/mpv.net/issues)
 - [Coletar logs de diagnóstico](logging.md)
 - [Enviar um relato de segurança em privado](../SECURITY.md)

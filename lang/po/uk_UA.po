@@ -2845,3 +2845,78 @@ msgstr "Автоматичний кеш потокового відтворен�
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Автоматично налаштовує кеш потокового відтворення. Явно задані параметри mpv мають пріоритет. Зміни застосовуються до наступного медіафайлу."
+
+msgid "Copy playback diagnostics"
+msgstr "Копіювати діагностику відтворення"
+
+msgid "Playback diagnostics copied."
+msgstr "Діагностику відтворення скопійовано."
+
+msgid "No playback information available."
+msgstr "Немає даних про відтворення."
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "Last playback"
+msgstr "Останнє відтворення"
+
+msgid "Current playback"
+msgstr "Поточне відтворення"
+
+msgid "Local file"
+msgstr "Локальний файл"
+
+msgid "HTTP stream"
+msgstr "Потік HTTP"
+
+msgid "Network stream"
+msgstr "Мережевий потік"
+
+msgid "Live stream"
+msgstr "Пряма трансляція"
+
+msgid "Loading"
+msgstr "Завантаження"
+
+msgid "Playing"
+msgstr "Відтворення"
+
+msgid "Paused"
+msgstr "Пауза"
+
+msgid "Waiting"
+msgstr "Очікування"
+
+msgid "Ended"
+msgstr "Завершено"
+
+msgid "Failed"
+msgstr "Збій"
+
+msgid "Stopped"
+msgstr "Зупинено"
+
+msgid "No error reported"
+msgstr "Помилок не зафіксовано"
+
+msgid "Unknown cause"
+msgstr "Невідома причина"
+
+msgid "Position"
+msgstr "Позиція"
+
+msgid "Duration"
+msgstr "Тривалість"
+
+msgid "Buffering"
+msgstr "Буферизація"
+
+msgid "Buffered"
+msgstr "У буфері"
+
+msgid "Input rate"
+msgstr "Швидкість надходження"
+
+msgid "Last reported error"
+msgstr "Остання зафіксована помилка"

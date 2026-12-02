@@ -198,12 +198,17 @@ externos tardios. O handler de mudança de posição é registrado somente enqua
 a capacidade de busca está ativa. Posições válidas são limitadas ao intervalo entre zero e a
 duração; valores sentinela são rejeitados.
 
-Um único timer WinForms de 5 segundos atualiza a timeline somente durante
-reprodução. Carga/fim da mídia, pause, seek/playback-restart, playlist,
-fullscreen e propriedades relevantes observadas publicam o estado por evento.
-Essa cadência segue a [recomendação oficial da Microsoft](https://learn.microsoft.com/en-us/windows/apps/develop/media-playback/system-media-transport-controls).
+Um único timer WinForms de 5 segundos consulta `time-pos` durante reprodução
+de mídia que permite busca. A observação de propriedades do mpv atualiza
+metadados, faixas, duração, capacidade de busca, navegação e capítulos por
+evento. Atualizações enfileiradas carregam a geração do item e são descartadas
+quando o player troca de mídia ou fecha. A miniatura da barra de tarefas
+reaproveita a contagem observada de capítulos.
+Streams de rede mantêm o título dinâmico do mpv. A normalização automática
+da janela só grava `force-media-title` para mídia local.
 O controller elimina snapshots iguais e o adapter compara metadados antes de
-executar `ClearAll`/`Update`; atualizar a posição não republica tags ou capa.
+executar `ClearAll`/`Update`. Consulte a
+[cadência recomendada pela Microsoft](https://learn.microsoft.com/en-us/windows/apps/develop/media-playback/system-media-transport-controls).
 
 Na execução sem pacote (Debug, portátil e instalador), `ApplicationIdentity`
 registra o `DisplayName` do produto em
@@ -408,6 +413,23 @@ visual de 08/11/2026 confirmou o controle nos temas claro/escuro em português;
 DPI, RTL, outros idiomas e o checklist completo do player continuam independentes.
 
 ## Registros de validação
+
+### Atualização periódica do SMTC — 02/12/2026
+
+Instrumentação temporária comparou o build Release x64 da revisão `25ed7597`
+e o fluxo atualizado no Windows 11 build 26300.10075, com um MKV local de 65 segundos,
+uma faixa de vídeo H.264 e duas faixas AAC. Os dois ensaios usaram a mesma
+configuração e uma janela de 24 segundos em reprodução estável.
+
+| Ciclo do timer | Antes | Depois |
+| --- | ---: | ---: |
+| Leituras do libmpv por disparo | 20 | 1 |
+| Mediana de tempo na thread da interface, primeiras quatro amostras | 0,83 ms | 0,10 ms |
+
+O tempo inclui a publicação pelo SMTC e exclui a escrita do registro de
+medição. Os valores descrevem essa mídia e esse ambiente. Em um segundo
+ensaio, o SMTC publicou dois títulos consecutivos de uma rádio ICY local
+sem alteração da URL.
 
 ### Capas de áudio — 05/11/2026
 

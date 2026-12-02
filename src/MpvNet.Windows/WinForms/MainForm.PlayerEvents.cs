@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 
 using MpvNet.Help;
@@ -26,7 +27,7 @@ public partial class MainForm
         if (pos == -1)
             SetTitle();
 
-        UpdateMediaTransport();
+        UpdateMediaTransport(MediaTransportChange.Navigation);
     }
 
     void PropChangeWindowScale(double scale)
@@ -45,7 +46,8 @@ public partial class MainForm
     void Player_Shutdown()
     {
         _videoClick.Invalidate();
-        _mediaTransportMediaLoaded = false;
+        Interlocked.Increment(ref _mediaTransportGeneration);
+        Interlocked.Exchange(ref _mediaTransportLoadedGeneration, -1);
         _mediaTransport?.Suspend();
         RunOnUiThread(Close);
     }
@@ -58,9 +60,13 @@ public partial class MainForm
 
     void Player_FileLoaded()
     {
+        long generation = Interlocked.Read(ref _mediaTransportGeneration);
         NormalizeLoadedMediaTitle();
-        BeginInvoke(() => {
-            _mediaTransportMediaLoaded = true;
+        RunOnUiThread(() => {
+            if (!IsCurrentMediaTransportGeneration(generation))
+                return;
+
+            Interlocked.Exchange(ref _mediaTransportLoadedGeneration, generation);
             SetTitleInternal();
 
             int interval = (int)(Player.Duration.TotalMilliseconds / 100);
@@ -73,7 +79,7 @@ public partial class MainForm
 
             ProgressTimer.Interval = interval;
             UpdateProgressBar();
-            UpdateMediaTransport();
+            RefreshMediaTransport(generation, MediaTransportChange.All);
         });
 
         string path = Player.GetPropertyString("path");
@@ -108,6 +114,6 @@ public partial class MainForm
         if (_taskbar != null && Player.TaskbarProgress)
             _taskbar.SetState(Player.Paused ? TaskbarStates.Paused : TaskbarStates.Normal);
 
-        UpdateMediaTransport();
+        UpdateMediaTransport(MediaTransportChange.Position);
     }
 }

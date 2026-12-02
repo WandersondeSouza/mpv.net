@@ -763,6 +763,16 @@ public sealed class UnicodeTitleTests
     {
         Assert.Equal(expected, TitleHelp.NormalizeMediaTitle(input));
     }
+
+    [Theory]
+    [InlineData("https://example.invalid/radio.mp3", "Radio.mp3", null)]
+    [InlineData("rtsp://example.invalid/live", "live.channel", null)]
+    [InlineData("movie.title.mkv", "movie.title.mkv", "Movie Title")]
+    [InlineData("movie.title.mkv", "Movie Title", null)]
+    public void AutomaticMediaTitleOverrideKeepsNetworkMetadataLive(string path, string title, string? expected)
+    {
+        Assert.Equal(expected, TitleHelp.GetAutomaticMediaTitleOverride(path, title));
+    }
 }
 
 internal sealed class TestDirectory : IDisposable

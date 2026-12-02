@@ -2855,3 +2855,78 @@ msgstr "Cache automatique de diffusion"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Adapte automatiquement le cache de diffusion. Les options explicites de mpv sont prioritaires. Les modifications prennent effet au prochain média."
+
+msgid "Copy playback diagnostics"
+msgstr "Copier le diagnostic de lecture"
+
+msgid "Playback diagnostics copied."
+msgstr "Diagnostic de lecture copié."
+
+msgid "No playback information available."
+msgstr "Aucune information de lecture disponible."
+
+msgid "Unavailable"
+msgstr "Indisponible"
+
+msgid "Last playback"
+msgstr "Dernière lecture"
+
+msgid "Current playback"
+msgstr "Lecture actuelle"
+
+msgid "Local file"
+msgstr "Fichier local"
+
+msgid "HTTP stream"
+msgstr "Flux HTTP"
+
+msgid "Network stream"
+msgstr "Flux réseau"
+
+msgid "Live stream"
+msgstr "Diffusion en direct"
+
+msgid "Loading"
+msgstr "Chargement"
+
+msgid "Playing"
+msgstr "En cours de lecture"
+
+msgid "Paused"
+msgstr "En pause"
+
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "Ended"
+msgstr "Terminée"
+
+msgid "Failed"
+msgstr "Échec"
+
+msgid "Stopped"
+msgstr "Arrêtée"
+
+msgid "No error reported"
+msgstr "Aucune erreur signalée"
+
+msgid "Unknown cause"
+msgstr "Cause inconnue"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Duration"
+msgstr "Durée"
+
+msgid "Buffering"
+msgstr "Mise en mémoire tampon"
+
+msgid "Buffered"
+msgstr "En mémoire tampon"
+
+msgid "Input rate"
+msgstr "Débit entrant"
+
+msgid "Last reported error"
+msgstr "Dernière erreur signalée"

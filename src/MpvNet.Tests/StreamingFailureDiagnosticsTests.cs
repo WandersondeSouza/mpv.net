@@ -206,14 +206,20 @@ public sealed class StreamingFailureDiagnosticsTests
         try
         {
             Global.App.DebugMode = false;
+            player.StartNextMedia();
             player.Path = url;
             MpvNet.MpvEventSnapshot decoder = CreateLogSnapshot("ffmpeg/video", "vp9: Failed to read frame header. " + marker + "\r\n");
             MpvNet.MpvEventSnapshot network = CreateLogSnapshot("curl", transferError + " " + marker + "\n");
             for (int count = 0; count < 5; count++)
             {
                 player.OnLogMessage(decoder);
+                if (count == 0)
+                    Assert.Contains("Decoder", player.GetPlaybackDiagnosticText());
                 player.OnLogMessage(network);
             }
+            string report = player.GetPlaybackDiagnosticText();
+            Assert.Contains("NetworkTransport", report);
+            Assert.DoesNotContain(marker, report);
             Assert.Equal(url, player.Path);
             string log = System.IO.Path.Combine(Log.LogFolder, "mpvnet-" + DateTime.Now.ToString("yyyy-MM-dd") + ".log");
             string[] summaries = ReadSummaries();
@@ -229,6 +235,7 @@ public sealed class StreamingFailureDiagnosticsTests
                 Assert.Empty(summaries);
 
             player.StartNextMedia();
+            Assert.DoesNotContain("NetworkTransport", player.GetPlaybackDiagnosticText());
             player.Path = url;
             player.OnLogMessage(decoder);
             Assert.Equal(Log.IsEnabled ? 3 : 0, ReadSummaries().Length);

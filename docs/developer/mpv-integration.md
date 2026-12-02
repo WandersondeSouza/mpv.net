@@ -293,6 +293,17 @@ automática e para a fotografia estável de uma playlist nativa.
 
 ## Mídia online e serviços do yt-dlp
 
+### Resumo de diagnóstico no build padrão
+
+**Ajuda → Copiar diagnóstico da reprodução** lê as propriedades permitidas
+do item atual sob demanda. `file-loaded` e `on_unload` capturam amostras para
+preservar os dados disponíveis antes do descarregamento. O loop de eventos
+registra somente a categoria dos avisos e erros reconhecidos para o resumo.
+`end-file` identifica a última reprodução e `start-file` inicia uma amostra
+sem o erro anterior. Consulte o [exemplo de saída](../logging.md#copiar-diagnóstico-da-reprodução).
+
+### Resolução de páginas de mídia
+
 O frontend trata o yt-dlp como resolvedor genérico, não como cliente interno do
 YouTube. Toda URL HTTP/HTTPS válida continua elegível ao `loadfile`; páginas sem
 extensão de mídia direta recebem `NetworkMediaKind.OnlineResolver`, enquanto

@@ -63,12 +63,17 @@ public partial class MainForm
             _mediaTransportTimer.Tick += MediaTransportTimer_Tick;
             UpdateMediaTransport();
 
-            foreach (string property in new[] { "metadata", "media-title", "duration", "seekable", "partially-seekable", "playlist-count", "eof-reached", "video-codec", "audio-codec", "track-list", "current-tracks/video/albumart", "current-tracks/video/external-filename" })
-                Player.ObserveProperty(property, UpdateMediaTransport);
+            foreach (string property in new[] { "metadata", "media-title", "audio-codec", "track-list", "current-tracks/video/albumart", "current-tracks/video/external-filename" })
+                Player.ObserveProperty(property, () => UpdateMediaTransport(MediaTransportChange.Metadata));
 
-            Player.ObserveProperty("chapter-list", UpdateMediaTransport);
+            foreach (string property in new[] { "duration", "seekable", "partially-seekable" })
+                Player.ObserveProperty(property, () => UpdateMediaTransport(MediaTransportChange.Timeline));
+
+            Player.ObserveProperty("playlist-count", () => UpdateMediaTransport(MediaTransportChange.Navigation));
+            Player.ObserveProperty("eof-reached", () => UpdateMediaTransport(MediaTransportChange.Position));
+            Player.ObserveProperty("chapter-list", () => UpdateMediaTransport(MediaTransportChange.Chapters));
             foreach (string property in new[] { "vid", "audio-display", "cover-art-auto", "track-auto-selection", "autoload-files" })
-                Player.ObserveProperty(property, UpdateMediaTransport);
+                Player.ObserveProperty(property, () => UpdateMediaTransport(MediaTransportChange.Artwork));
 
             Player.ObserveProperty("window-maximized", PropChangeWindowMaximized); // bool methods not working correctly
             Player.ObserveProperty("window-minimized", PropChangeWindowMinimized); // bool methods not working correctly

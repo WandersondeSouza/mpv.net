@@ -32,11 +32,11 @@ public partial class MainForm
     TaskbarThumbnailButton[] BuildTaskbarThumbnailButtons(MediaTransportSnapshot snapshot)
     {
         long generation = Interlocked.Read(ref _mediaTransportGeneration);
-        if (_managedResourcesDisposed || _closingInput || !_mediaTransportMediaLoaded)
+        if (!IsCurrentMediaTransportGeneration(_mediaTransportStateGeneration) || !_mediaTransportMediaLoaded)
             snapshot = MediaTransportSnapshot.Disabled;
 
         int chapterCount = snapshot.IsEnabled && snapshot.IsMediaLoaded
-            ? Player.GetPropertyInt("chapter-list/count") : 0;
+            ? _mediaTransportChapterCount : 0;
         if (generation != Interlocked.Read(ref _mediaTransportGeneration) || !_mediaTransportMediaLoaded)
             snapshot = MediaTransportSnapshot.Disabled;
 
@@ -63,7 +63,8 @@ public partial class MainForm
 
             case TaskbarThumbnailButtonId.PlayPause:
                 MediaTransportSnapshot snapshot = _mediaTransport?.Snapshot ?? MediaTransportSnapshot.Disabled;
-                if (snapshot.IsEnabled && snapshot.IsMediaLoaded && (snapshot.CanPlay || snapshot.CanPause))
+                if (IsCurrentMediaTransportGeneration(_taskbarMediaGeneration) && _mediaTransportMediaLoaded &&
+                    snapshot.IsEnabled && snapshot.IsMediaLoaded && (snapshot.CanPlay || snapshot.CanPause))
                 {
                     Log.Debug("Taskbar Play/Pause requested. command='cycle pause'");
                     Player.Command("cycle pause");

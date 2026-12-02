@@ -2853,3 +2853,78 @@ msgstr ""
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr ""
+
+msgid "Copy playback diagnostics"
+msgstr ""
+
+msgid "Playback diagnostics copied."
+msgstr ""
+
+msgid "No playback information available."
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Last playback"
+msgstr ""
+
+msgid "Current playback"
+msgstr ""
+
+msgid "Local file"
+msgstr ""
+
+msgid "HTTP stream"
+msgstr ""
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Live stream"
+msgstr ""
+
+msgid "Loading"
+msgstr ""
+
+msgid "Playing"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Waiting"
+msgstr ""
+
+msgid "Ended"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "No error reported"
+msgstr ""
+
+msgid "Unknown cause"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Duration"
+msgstr ""
+
+msgid "Buffering"
+msgstr ""
+
+msgid "Buffered"
+msgstr ""
+
+msgid "Input rate"
+msgstr ""
+
+msgid "Last reported error"
+msgstr ""

@@ -52,6 +52,16 @@ public static class TitleHelp
         return string.IsNullOrWhiteSpace(title) ? GetDefaultMediaTitle() : title;
     }
 
+    public static string? GetAutomaticMediaTitleOverride(string path, string title)
+    {
+        // A network stream can publish a different title without reloading.
+        if (FileTypes.IsStreamingUrl(path))
+            return null;
+
+        string normalized = NormalizeMediaTitle(title);
+        return normalized.Length > 0 && normalized != title ? normalized : null;
+    }
+
     public static string RemoveMpvNetSuffix(string texto)
     {
         if (string.IsNullOrWhiteSpace(texto))

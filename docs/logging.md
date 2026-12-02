@@ -4,6 +4,35 @@ A edição padrão grava o log nativo do mpv quando você passa `--log-file`.
 Para registrar também os eventos do aplicativo, use uma compilação de
 diagnóstico.
 
+## Copiar diagnóstico da reprodução
+
+No menu de contexto, selecione **Ajuda → Copiar diagnóstico da reprodução**.
+A ação está disponível durante a reprodução e depois de uma falha, no build
+padrão e no pacote da Microsoft Store, com `debug-mode=no`.
+Uma confirmação aparece após a cópia.
+
+O resumo inclui versão do player, variante carregada do libmpv, categoria da
+origem, estado, tempos, identificadores de codec, métricas de buffering e
+categoria do último erro reportado. URLs, títulos, caminhos, argumentos,
+cabeçalhos, cookies, credenciais e mensagens brutas ficam fora da área de
+transferência.
+
+Exemplo com dados fictícios
+
+```text
+MPV.NET Media Player 7.1.43.0 | libmpv: x86_64-v3
+Última reprodução: Stream HTTP | Falhou
+Posição: 126,5 s | Duração: 540 s
+Áudio: aac | Vídeo: h264
+Buffering: Sim | Em buffer: 0,4 s | Taxa de entrada: Indisponível
+Último erro reportado: NetworkTransport
+```
+
+O buffering indica espera por dados e pode ocorrer sem erro reportado.
+Uma taxa de entrada indisponível difere de uma taxa medida de 0 B/s.
+Depois de descarregar o item, o resumo usa a última amostra disponível.
+Ao abrir outro item, o resumo começa com o estado da nova reprodução.
+
 ## Coletar um log
 
 1. Para coletar eventos do aplicativo, use um

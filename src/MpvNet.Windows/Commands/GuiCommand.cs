@@ -172,6 +172,26 @@ public partial class GuiCommand
     void ShowDemuxers() =>
         ShowTextWithEditor("Demuxers", Player.GetPropertyOsdString("demuxer-lavf-list").Replace(",", BR));
 
+    void CopyPlaybackDiagnostics()
+    {
+        string diagnostics = Player.GetPlaybackDiagnosticText();
+        try
+        {
+            System.Windows.Forms.Clipboard.SetText(diagnostics);
+        }
+        catch (ExternalException)
+        {
+            Msg.ShowWarning(_("The clipboard is temporarily unavailable."));
+            return;
+        }
+
+        string confirmation = _("Playback diagnostics copied.");
+        if (Player.GetPropertyBool("idle-active", false))
+            Msg.ShowInfo(confirmation);
+        else
+            Player.CommandV("show-text", confirmation, "2000");
+    }
+
     void OpenFromClipboard(IList<string> args)
     {
         bool append = args.Count == 1 && args[0] == "append";

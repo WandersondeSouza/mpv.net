@@ -2846,3 +2846,78 @@ msgstr "Автоматичен кеш за поточно предаване"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Автоматично настройва кеша за поточно предаване. Изрично зададените опции на mpv имат предимство. Промените се прилагат за следващия медиен елемент."
+
+msgid "Copy playback diagnostics"
+msgstr "Копиране на диагностиката за възпроизвеждане"
+
+msgid "Playback diagnostics copied."
+msgstr "Диагностиката за възпроизвеждане е копирана."
+
+msgid "No playback information available."
+msgstr "Няма налична информация за възпроизвеждане."
+
+msgid "Unavailable"
+msgstr "Няма данни"
+
+msgid "Last playback"
+msgstr "Последно възпроизвеждане"
+
+msgid "Current playback"
+msgstr "Текущо възпроизвеждане"
+
+msgid "Local file"
+msgstr "Локален файл"
+
+msgid "HTTP stream"
+msgstr "HTTP поток"
+
+msgid "Network stream"
+msgstr "Мрежов поток"
+
+msgid "Live stream"
+msgstr "Предаване на живо"
+
+msgid "Loading"
+msgstr "Зареждане"
+
+msgid "Playing"
+msgstr "Възпроизвеждане"
+
+msgid "Paused"
+msgstr "На пауза"
+
+msgid "Waiting"
+msgstr "Изчакване"
+
+msgid "Ended"
+msgstr "Приключило"
+
+msgid "Failed"
+msgstr "Неуспешно"
+
+msgid "Stopped"
+msgstr "Спряно"
+
+msgid "No error reported"
+msgstr "Няма съобщени грешки"
+
+msgid "Unknown cause"
+msgstr "Неизвестна причина"
+
+msgid "Position"
+msgstr "Позиция"
+
+msgid "Duration"
+msgstr "Продължителност"
+
+msgid "Buffering"
+msgstr "Буфериране"
+
+msgid "Buffered"
+msgstr "В буфера"
+
+msgid "Input rate"
+msgstr "Входяща скорост"
+
+msgid "Last reported error"
+msgstr "Последна съобщена грешка"

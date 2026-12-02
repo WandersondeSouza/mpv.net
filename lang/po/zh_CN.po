@@ -2856,3 +2856,78 @@ msgstr "自动流媒体缓存"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "自动调整流媒体缓存。明确设置的 mpv 选项优先。更改对下一个媒体项目生效。"
+
+msgid "Copy playback diagnostics"
+msgstr "复制播放诊断"
+
+msgid "Playback diagnostics copied."
+msgstr "已复制播放诊断。"
+
+msgid "No playback information available."
+msgstr "没有可用的播放信息。"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Last playback"
+msgstr "上次播放"
+
+msgid "Current playback"
+msgstr "当前播放"
+
+msgid "Local file"
+msgstr "本地文件"
+
+msgid "HTTP stream"
+msgstr "HTTP 流"
+
+msgid "Network stream"
+msgstr "网络流"
+
+msgid "Live stream"
+msgstr "直播"
+
+msgid "Loading"
+msgstr "正在加载"
+
+msgid "Playing"
+msgstr "正在播放"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Waiting"
+msgstr "等待中"
+
+msgid "Ended"
+msgstr "已结束"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "No error reported"
+msgstr "没有报告错误"
+
+msgid "Unknown cause"
+msgstr "原因未知"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Duration"
+msgstr "时长"
+
+msgid "Buffering"
+msgstr "正在缓冲"
+
+msgid "Buffered"
+msgstr "已缓冲"
+
+msgid "Input rate"
+msgstr "输入速率"
+
+msgid "Last reported error"
+msgstr "最近报告的错误"

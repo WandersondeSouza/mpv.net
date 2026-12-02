@@ -2845,3 +2845,78 @@ msgstr "التخزين المؤقت التلقائي للبث"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "يضبط التخزين المؤقت للبث تلقائيا. تكون الأولوية لخيارات mpv المحددة صراحة. تسري التغييرات على عنصر الوسائط التالي."
+
+msgid "Copy playback diagnostics"
+msgstr "نسخ معلومات تشخيص التشغيل"
+
+msgid "Playback diagnostics copied."
+msgstr "تم نسخ معلومات تشخيص التشغيل."
+
+msgid "No playback information available."
+msgstr "لا تتوفر معلومات عن التشغيل."
+
+msgid "Unavailable"
+msgstr "غير متاح"
+
+msgid "Last playback"
+msgstr "آخر تشغيل"
+
+msgid "Current playback"
+msgstr "التشغيل الحالي"
+
+msgid "Local file"
+msgstr "ملف محلي"
+
+msgid "HTTP stream"
+msgstr "بث HTTP"
+
+msgid "Network stream"
+msgstr "بث عبر الشبكة"
+
+msgid "Live stream"
+msgstr "بث مباشر"
+
+msgid "Loading"
+msgstr "جارٍ التحميل"
+
+msgid "Playing"
+msgstr "جارٍ التشغيل"
+
+msgid "Paused"
+msgstr "متوقف مؤقتًا"
+
+msgid "Waiting"
+msgstr "قيد الانتظار"
+
+msgid "Ended"
+msgstr "انتهى"
+
+msgid "Failed"
+msgstr "فشل"
+
+msgid "Stopped"
+msgstr "متوقف"
+
+msgid "No error reported"
+msgstr "لم يُبلَّغ عن خطأ"
+
+msgid "Unknown cause"
+msgstr "السبب غير معروف"
+
+msgid "Position"
+msgstr "الموضع"
+
+msgid "Duration"
+msgstr "المدة"
+
+msgid "Buffering"
+msgstr "التخزين المؤقت"
+
+msgid "Buffered"
+msgstr "في المخزن المؤقت"
+
+msgid "Input rate"
+msgstr "معدل الإدخال"
+
+msgid "Last reported error"
+msgstr "آخر خطأ مُبلّغ عنه"

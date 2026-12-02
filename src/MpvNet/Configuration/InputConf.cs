@@ -71,6 +71,7 @@ public class InputConf
         string[] requiredCommands =
         [
             "script-message-to mpvnet open-files",
+            "script-message-to mpvnet copy-playback-diagnostics",
             "script-message-to mpvnet show-about"
         ];
 
@@ -97,7 +98,7 @@ public class InputConf
 
             foreach (Binding binding in menuBindings)
             {
-                if (binding.Command == defaultBinding.Command)
+                if (binding.IsMenu && binding.Command == defaultBinding.Command)
                 {
                     exists = true;
                     break;

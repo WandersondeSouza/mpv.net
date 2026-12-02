@@ -2849,3 +2849,78 @@ msgstr "Caché automática de streaming"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Adapta automáticamente la caché de streaming. Las opciones explícitas de mpv tienen prioridad. Los cambios se aplican al siguiente elemento multimedia."
+
+msgid "Copy playback diagnostics"
+msgstr "Copiar diagnóstico de reproducción"
+
+msgid "Playback diagnostics copied."
+msgstr "Diagnóstico de reproducción copiado."
+
+msgid "No playback information available."
+msgstr "No hay información de reproducción disponible."
+
+msgid "Unavailable"
+msgstr "No disponible"
+
+msgid "Last playback"
+msgstr "Última reproducción"
+
+msgid "Current playback"
+msgstr "Reproducción actual"
+
+msgid "Local file"
+msgstr "Archivo local"
+
+msgid "HTTP stream"
+msgstr "Flujo HTTP"
+
+msgid "Network stream"
+msgstr "Flujo de red"
+
+msgid "Live stream"
+msgstr "Emisión en directo"
+
+msgid "Loading"
+msgstr "Cargando"
+
+msgid "Playing"
+msgstr "Reproduciendo"
+
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "Waiting"
+msgstr "En espera"
+
+msgid "Ended"
+msgstr "Finalizada"
+
+msgid "Failed"
+msgstr "Fallida"
+
+msgid "Stopped"
+msgstr "Detenida"
+
+msgid "No error reported"
+msgstr "No se registraron errores"
+
+msgid "Unknown cause"
+msgstr "Causa desconocida"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Duration"
+msgstr "Duración"
+
+msgid "Buffering"
+msgstr "Cargando búfer"
+
+msgid "Buffered"
+msgstr "En búfer"
+
+msgid "Input rate"
+msgstr "Tasa de entrada"
+
+msgid "Last reported error"
+msgstr "Último error registrado"

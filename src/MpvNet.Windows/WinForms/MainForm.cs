@@ -55,7 +55,6 @@ public partial class MainForm : Form
     bool _maxSizeSet;
     bool _isCursorVisible = true;
     bool _componentBootstrapStarted;
-    bool _mediaTransportMediaLoaded;
 
     void UpdateDarkMode()
     {
@@ -632,10 +631,8 @@ public partial class MainForm : Form
             return;
 
         string title = Player.GetPropertyString("media-title");
-        string normalizedTitle = TitleHelp.NormalizeMediaTitle(title);
-
-        if (!string.IsNullOrEmpty(normalizedTitle) && normalizedTitle != title)
-            Player.SetPropertyString("file-local-options/force-media-title", normalizedTitle);
+        if (TitleHelp.GetAutomaticMediaTitleOverride(Player.Path, title) is { } titleOverride)
+            Player.SetPropertyString("file-local-options/force-media-title", titleOverride);
     }
 
     void SaveWindowProperties()
@@ -1286,7 +1283,7 @@ public partial class MainForm : Form
         _pendingMenuCommands.Clear();
         ContextMenu.IsOpen = false;
         _mediaTransportTimer?.Stop();
-        _mediaTransportMediaLoaded = false;
+        Interlocked.Exchange(ref _mediaTransportLoadedGeneration, -1);
         _mediaTransport?.Suspend();
 
         if (Player.IsQuitNeeded)

@@ -2845,3 +2845,78 @@ msgstr "Cache streaming otomatis"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Menyesuaikan cache streaming secara otomatis. Opsi mpv yang ditetapkan secara eksplisit diprioritaskan. Perubahan berlaku untuk item media berikutnya."
+
+msgid "Copy playback diagnostics"
+msgstr "Salin diagnostik pemutaran"
+
+msgid "Playback diagnostics copied."
+msgstr "Diagnostik pemutaran disalin."
+
+msgid "No playback information available."
+msgstr "Tidak ada informasi pemutaran."
+
+msgid "Unavailable"
+msgstr "Tidak tersedia"
+
+msgid "Last playback"
+msgstr "Pemutaran terakhir"
+
+msgid "Current playback"
+msgstr "Pemutaran saat ini"
+
+msgid "Local file"
+msgstr "Berkas lokal"
+
+msgid "HTTP stream"
+msgstr "Aliran HTTP"
+
+msgid "Network stream"
+msgstr "Aliran jaringan"
+
+msgid "Live stream"
+msgstr "Siaran langsung"
+
+msgid "Loading"
+msgstr "Memuat"
+
+msgid "Playing"
+msgstr "Memutar"
+
+msgid "Paused"
+msgstr "Dijeda"
+
+msgid "Waiting"
+msgstr "Menunggu"
+
+msgid "Ended"
+msgstr "Selesai"
+
+msgid "Failed"
+msgstr "Gagal"
+
+msgid "Stopped"
+msgstr "Dihentikan"
+
+msgid "No error reported"
+msgstr "Tidak ada kesalahan yang dilaporkan"
+
+msgid "Unknown cause"
+msgstr "Penyebab tidak diketahui"
+
+msgid "Position"
+msgstr "Posisi"
+
+msgid "Duration"
+msgstr "Durasi"
+
+msgid "Buffering"
+msgstr "Penyanggaan"
+
+msgid "Buffered"
+msgstr "Dalam penyangga"
+
+msgid "Input rate"
+msgstr "Laju masukan"
+
+msgid "Last reported error"
+msgstr "Kesalahan terakhir yang dilaporkan"

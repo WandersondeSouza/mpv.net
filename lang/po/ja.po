@@ -2855,3 +2855,78 @@ msgstr "ストリーミングキャッシュの自動調整"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "ストリーミングキャッシュを自動調整します。明示的なmpvオプションが優先されます。変更は次のメディアから適用されます。"
+
+msgid "Copy playback diagnostics"
+msgstr "再生診断をコピー"
+
+msgid "Playback diagnostics copied."
+msgstr "再生診断をコピーしました。"
+
+msgid "No playback information available."
+msgstr "利用できる再生情報がありません。"
+
+msgid "Unavailable"
+msgstr "取得できません"
+
+msgid "Last playback"
+msgstr "前回の再生"
+
+msgid "Current playback"
+msgstr "現在の再生"
+
+msgid "Local file"
+msgstr "ローカルファイル"
+
+msgid "HTTP stream"
+msgstr "HTTP ストリーム"
+
+msgid "Network stream"
+msgstr "ネットワークストリーム"
+
+msgid "Live stream"
+msgstr "ライブ配信"
+
+msgid "Loading"
+msgstr "読み込み中"
+
+msgid "Playing"
+msgstr "再生中"
+
+msgid "Paused"
+msgstr "一時停止中"
+
+msgid "Waiting"
+msgstr "待機中"
+
+msgid "Ended"
+msgstr "再生終了"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Stopped"
+msgstr "停止"
+
+msgid "No error reported"
+msgstr "エラー報告なし"
+
+msgid "Unknown cause"
+msgstr "原因不明"
+
+msgid "Position"
+msgstr "再生位置"
+
+msgid "Duration"
+msgstr "再生時間"
+
+msgid "Buffering"
+msgstr "バッファリング"
+
+msgid "Buffered"
+msgstr "バッファ済み"
+
+msgid "Input rate"
+msgstr "入力速度"
+
+msgid "Last reported error"
+msgstr "最後に報告されたエラー"

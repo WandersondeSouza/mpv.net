@@ -17,6 +17,7 @@ public partial class GuiCommand
     public Dictionary<string, Action<IList<string>>> Commands => _commands ??= new()
     {
         ["add-to-path"] = args => AddToPath(),
+        ["copy-playback-diagnostics"] = args => CopyPlaybackDiagnostics(),
         ["edit-conf-file"] = EditCongFile,
         ["load-audio"] = LoadAudio,
         ["load-sub"] = LoadSubtitle,

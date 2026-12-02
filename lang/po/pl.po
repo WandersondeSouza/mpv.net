@@ -2855,3 +2855,78 @@ msgstr "Automatyczna pamięć podręczna transmisji"
 
 msgid "Automatically adapt streaming cache. Explicit mpv options take precedence. Changes apply to the next media item."
 msgstr "Automatycznie dostosowuje pamięć podręczną transmisji. Jawne opcje mpv mają pierwszeństwo. Zmiany dotyczą następnego elementu multimedialnego."
+
+msgid "Copy playback diagnostics"
+msgstr "Kopiuj diagnostykę odtwarzania"
+
+msgid "Playback diagnostics copied."
+msgstr "Skopiowano diagnostykę odtwarzania."
+
+msgid "No playback information available."
+msgstr "Brak informacji o odtwarzaniu."
+
+msgid "Unavailable"
+msgstr "Niedostępne"
+
+msgid "Last playback"
+msgstr "Ostatnie odtwarzanie"
+
+msgid "Current playback"
+msgstr "Bieżące odtwarzanie"
+
+msgid "Local file"
+msgstr "Plik lokalny"
+
+msgid "HTTP stream"
+msgstr "Strumień HTTP"
+
+msgid "Network stream"
+msgstr "Strumień sieciowy"
+
+msgid "Live stream"
+msgstr "Transmisja na żywo"
+
+msgid "Loading"
+msgstr "Wczytywanie"
+
+msgid "Playing"
+msgstr "Odtwarzanie"
+
+msgid "Paused"
+msgstr "Wstrzymano"
+
+msgid "Waiting"
+msgstr "Oczekiwanie"
+
+msgid "Ended"
+msgstr "Zakończono"
+
+msgid "Failed"
+msgstr "Niepowodzenie"
+
+msgid "Stopped"
+msgstr "Zatrzymano"
+
+msgid "No error reported"
+msgstr "Nie zgłoszono błędów"
+
+msgid "Unknown cause"
+msgstr "Nieznana przyczyna"
+
+msgid "Position"
+msgstr "Pozycja"
+
+msgid "Duration"
+msgstr "Czas trwania"
+
+msgid "Buffering"
+msgstr "Buforowanie"
+
+msgid "Buffered"
+msgstr "W buforze"
+
+msgid "Input rate"
+msgstr "Szybkość pobierania"
+
+msgid "Last reported error"
+msgstr "Ostatni zgłoszony błąd"

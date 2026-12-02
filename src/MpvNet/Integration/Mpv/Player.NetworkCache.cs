@@ -21,6 +21,12 @@ public partial class MainPlayer
 
     internal override void OnHook(MpvEventSnapshot snapshot)
     {
+        if (snapshot.HookName == "on_unload" && snapshot.ReplyUserData == PlaybackDiagnosticUnloadHook)
+        {
+            CapturePlaybackDiagnostic();
+            return;
+        }
+
         if (snapshot.HookName == "on_load" && snapshot.ReplyUserData == PlaylistTitleHookUserData)
         {
             ApplyPlaylistEntryOptions();

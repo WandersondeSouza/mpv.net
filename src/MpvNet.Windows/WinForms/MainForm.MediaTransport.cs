@@ -9,35 +9,72 @@ namespace MpvNet.Windows.WinForms;
 
 public partial class MainForm
 {
+    [Flags]
+    enum MediaTransportChange
+    {
+        None = 0,
+        Metadata = 1,
+        Artwork = 2,
+        Navigation = 4,
+        Timeline = 8,
+        Position = 16,
+        Chapters = 32,
+        All = Metadata | Artwork | Navigation | Timeline | Position | Chapters
+    }
+
     long _mediaTransportGeneration;
+    long _mediaTransportLoadedGeneration = -1;
+    bool _mediaTransportMediaLoaded =>
+        Interlocked.Read(ref _mediaTransportLoadedGeneration) == Interlocked.Read(ref _mediaTransportGeneration);
 
-    void Player_StartFile()
+    long _mediaTransportStateGeneration = -1;
+    MediaTransportSnapshot _mediaTransportState = MediaTransportSnapshot.Disabled;
+    MediaTransportMetadata? _mediaTransportMetadata;
+    int _mediaTransportChapterCount;
+
+    void Player_StartFile() => InvalidateMediaTransport();
+
+    void Player_EndFile(LibMpv.mpv_end_file_reason reason) => InvalidateMediaTransport();
+
+    void InvalidateMediaTransport()
     {
         _videoClick.Invalidate();
         Interlocked.Increment(ref _mediaTransportGeneration);
-        _mediaTransportMediaLoaded = false;
-        RunOnUiThread(ResetAudioArtwork);
-        RunOnUiThread(UpdateMediaTransport);
-    }
-
-    void Player_EndFile(LibMpv.mpv_end_file_reason reason)
-    {
-        _videoClick.Invalidate();
-        Interlocked.Increment(ref _mediaTransportGeneration);
-        _mediaTransportMediaLoaded = false;
-        RunOnUiThread(ResetAudioArtwork);
-        RunOnUiThread(UpdateMediaTransport);
-    }
-
-    void Player_Seek() => UpdateMediaTransport();
-
-    void Player_PlaybackRestart() => RunOnUiThread(() =>
-    {
-        _audioArtworkPlaybackReady = true;
         UpdateMediaTransport();
-    });
+    }
 
-    void MediaTransportTimer_Tick(object? sender, EventArgs e) => UpdateMediaTransport();
+    void Player_Seek() => UpdateMediaTransport(MediaTransportChange.Position);
+
+    void Player_PlaybackRestart()
+    {
+        long generation = Interlocked.Read(ref _mediaTransportGeneration);
+        RunOnUiThread(() =>
+        {
+            if (!IsCurrentMediaTransportGeneration(generation) || !_mediaTransportMediaLoaded)
+                return;
+
+            MediaTransportChange change = MediaTransportChange.Position;
+            if (!_audioArtworkPlaybackReady)
+                change |= MediaTransportChange.Artwork;
+            _audioArtworkPlaybackReady = true;
+            RefreshMediaTransport(generation, change);
+        });
+    }
+
+    void MediaTransportTimer_Tick(object? sender, EventArgs e)
+    {
+        long generation = _mediaTransportStateGeneration;
+        if (!IsCurrentMediaTransportGeneration(generation) || !_mediaTransportMediaLoaded ||
+            _mediaTransportState.PlaybackStatus != MediaTransportPlaybackStatus.Playing || !_mediaTransportState.CanSeek)
+            return;
+
+        MediaTransportSnapshot snapshot = _mediaTransportState with { Position = ReadMediaTransportPosition() };
+        if (!IsCurrentMediaTransportGeneration(generation) || !_mediaTransportMediaLoaded)
+            return;
+
+        _mediaTransportState = snapshot;
+        _mediaTransport?.Publish(snapshot);
+    }
 
     void HandleMediaTransportCommand(MediaTransportCommandEventArgs args)
     {
@@ -52,7 +89,8 @@ public partial class MainForm
             return;
         }
 
-        if (_managedResourcesDisposed || _closingInput || !_mediaTransportMediaLoaded)
+        long currentGeneration = _mediaTransportStateGeneration;
+        if (!IsCurrentMediaTransportGeneration(currentGeneration) || !_mediaTransportMediaLoaded)
             return;
 
         Log.Debug($"Media transport command: {args.Command}");
@@ -78,10 +116,13 @@ public partial class MainForm
             case MediaTransportCommand.Seek:
             case MediaTransportCommand.FastForward:
             case MediaTransportCommand.Rewind:
-                if (MediaTransportController.GetSeekPosition(BuildMediaTransportSnapshot(), args) is not TimeSpan position)
+                MediaTransportSnapshot seekState = _mediaTransportState;
+                if (seekState.CanSeek && args.Command is MediaTransportCommand.FastForward or MediaTransportCommand.Rewind)
+                    seekState = seekState with { Position = ReadMediaTransportPosition() };
+                if (MediaTransportController.GetSeekPosition(seekState, args) is not TimeSpan position ||
+                    !IsCurrentMediaTransportGeneration(currentGeneration) || !_mediaTransportMediaLoaded)
                     break;
 
-                // Use the current mpv position for relative jumps, clamped to the valid range.
                 // PlaybackRestart publishes the actual seek result.
                 Player.CommandV(
                     "seek",
@@ -91,49 +132,110 @@ public partial class MainForm
         }
     }
 
-    void UpdateMediaTransport()
+    bool IsCurrentMediaTransportGeneration(long generation) =>
+        !_managedResourcesDisposed && !_closingInput &&
+        generation == Interlocked.Read(ref _mediaTransportGeneration);
+
+    void UpdateMediaTransport(MediaTransportChange change = MediaTransportChange.None)
     {
         if (_mediaTransport == null || _managedResourcesDisposed || _closingInput)
             return;
 
-        if (InvokeRequired)
-        {
-            RunOnUiThread(UpdateMediaTransport);
+        long generation = Interlocked.Read(ref _mediaTransportGeneration);
+        RunOnUiThread(() => RefreshMediaTransport(generation, change));
+    }
+
+    void RefreshMediaTransport(long generation, MediaTransportChange change)
+    {
+        if (_mediaTransport == null || !IsCurrentMediaTransportGeneration(generation))
             return;
+
+        if (_mediaTransportStateGeneration != generation)
+        {
+            _mediaTransportStateGeneration = generation;
+            _mediaTransportState = MediaTransportSnapshot.Disabled;
+            _mediaTransportMetadata = null;
+            _mediaTransportChapterCount = 0;
+            ResetAudioArtwork();
         }
 
-        MediaTransportSnapshot snapshot = ResolveAudioArtwork(BuildMediaTransportSnapshot());
+        bool loaded = _mediaTransportMediaLoaded;
+        MediaTransportSnapshot snapshot = loaded
+            ? RefreshLoadedMediaTransport(_mediaTransportState, change, generation)
+            : MediaTransportSnapshot.Disabled;
+        if (!IsCurrentMediaTransportGeneration(generation) || loaded != _mediaTransportMediaLoaded)
+            return;
+
+        _mediaTransportState = snapshot;
         _mediaTransport.Publish(snapshot);
         UpdateTaskbarThumbnail(snapshot);
 
-        if (_mediaTransport.IsAvailable && snapshot.IsEnabled && snapshot.PlaybackStatus == MediaTransportPlaybackStatus.Playing)
+        if (_mediaTransport.IsAvailable && snapshot.CanSeek && snapshot.PlaybackStatus == MediaTransportPlaybackStatus.Playing)
             _mediaTransportTimer?.Start();
         else
             _mediaTransportTimer?.Stop();
     }
 
-    MediaTransportSnapshot BuildMediaTransportSnapshot()
+    MediaTransportSnapshot RefreshLoadedMediaTransport(MediaTransportSnapshot snapshot, MediaTransportChange change, long generation)
+    {
+        bool paused = Player.Paused;
+        bool ended = Player.FileEnded;
+        snapshot = snapshot with
+        {
+            IsEnabled = true,
+            IsMediaLoaded = true,
+            PlaybackStatus = ended ? MediaTransportPlaybackStatus.Stopped
+                : paused ? MediaTransportPlaybackStatus.Paused : MediaTransportPlaybackStatus.Playing,
+            CanPlay = paused,
+            CanPause = !paused && !ended,
+            CanStop = !ended
+        };
+
+        if ((change & MediaTransportChange.Navigation) != 0)
+        {
+            int playlistCount = Player.GetPropertyInt("playlist-count");
+            int playlistPosition = Player.PlaylistPos;
+            if (playlistPosition < 0)
+                playlistPosition = Player.GetPropertyInt("playlist-pos");
+            snapshot = snapshot with
+            {
+                CanPrevious = playlistCount > 1 && playlistPosition > 0,
+                CanNext = playlistCount > 1 && playlistPosition >= 0 && playlistPosition + 1 < playlistCount
+            };
+        }
+
+        if ((change & MediaTransportChange.Timeline) != 0)
+        {
+            double duration = Player.GetPropertyDouble("duration", false);
+            snapshot = snapshot with
+            {
+                Duration = MediaTransportSnapshot.FromSeconds(duration),
+                CanSeek = MediaTransportSnapshot.SupportsSeeking(Player.GetPropertyBool("seekable", false),
+                    Player.GetPropertyBool("partially-seekable", false), duration)
+            };
+        }
+
+        if ((change & MediaTransportChange.Chapters) != 0)
+            _mediaTransportChapterCount = Player.GetPropertyInt("chapter-list/count");
+
+        if (snapshot.CanSeek && (change & (MediaTransportChange.Position | MediaTransportChange.Timeline)) != 0)
+            snapshot = snapshot with { Position = ReadMediaTransportPosition() };
+
+        if ((change & MediaTransportChange.Metadata) != 0)
+            _mediaTransportMetadata = ReadMediaTransportMetadata();
+
+        if ((change & (MediaTransportChange.Metadata | MediaTransportChange.Artwork)) != 0)
+            snapshot = ResolveAudioArtwork(snapshot with { Metadata = _mediaTransportMetadata }, generation);
+
+        return snapshot;
+    }
+
+    TimeSpan ReadMediaTransportPosition() =>
+        MediaTransportSnapshot.FromSeconds(Player.GetPropertyDouble("time-pos", false));
+
+    MediaTransportMetadata ReadMediaTransportMetadata()
     {
         string path = Player.GetPropertyString("path");
-        bool mediaLoaded = _mediaTransportMediaLoaded && !string.IsNullOrWhiteSpace(path);
-
-        if (!mediaLoaded)
-            return MediaTransportSnapshot.Disabled;
-
-        int playlistCount = Math.Max(0, Player.GetPropertyInt("playlist-count"));
-        int playlistPosition = Player.PlaylistPos;
-        if (playlistPosition < 0)
-            playlistPosition = Player.GetPropertyInt("playlist-pos");
-
-        bool canPrevious = playlistCount > 1 && playlistPosition > 0;
-        bool canNext = playlistCount > 1 && playlistPosition >= 0 && playlistPosition + 1 < playlistCount;
-        bool paused = Player.Paused;
-        MediaTransportPlaybackStatus status = Player.FileEnded
-            ? MediaTransportPlaybackStatus.Stopped
-            : paused
-                ? MediaTransportPlaybackStatus.Paused
-                : MediaTransportPlaybackStatus.Playing;
-
         bool albumArt = Player.GetPropertyBool("current-tracks/video/albumart", false);
         // Containers such as OGG can hold audio or video. Inspect native
         // tracks so an audio-only OGG (or a disabled real video) is classified
@@ -146,7 +248,7 @@ public partial class MainForm
                 ? track
                 : null;
 
-        MediaTransportMetadata metadata = MediaTransportMetadataBuilder.Build(new(
+        return MediaTransportMetadataBuilder.Build(new(
             Path: path,
             MediaTitle: Player.GetPropertyString("media-title"),
             FileName: Player.GetPropertyString("filename/no-ext"),
@@ -159,23 +261,6 @@ public partial class MainForm
             AlbumArtist: Player.GetPropertyString("metadata/by-key/album_artist") is { Length: > 0 } albumArtist
                 ? albumArtist : Player.GetPropertyString("metadata/by-key/albumartist"),
             ThumbnailPath: albumArt ? Player.GetPropertyString("current-tracks/video/external-filename") : null));
-
-        double durationSeconds = Player.GetPropertyDouble("duration", false);
-        return new MediaTransportSnapshot(
-            IsEnabled: true,
-            IsMediaLoaded: true,
-            PlaybackStatus: status,
-            CanPlay: paused,
-            CanPause: !paused && !Player.FileEnded,
-            CanStop: !Player.FileEnded,
-            CanPrevious: canPrevious,
-            CanNext: canNext,
-            Metadata: metadata,
-            Duration: MediaTransportSnapshot.FromSeconds(durationSeconds),
-            Position: MediaTransportSnapshot.FromSeconds(Player.GetPropertyDouble("time-pos", false)),
-            CanSeek: MediaTransportSnapshot.SupportsSeeking(
-                Player.GetPropertyBool("seekable", false),
-                Player.GetPropertyBool("partially-seekable", false), durationSeconds));
     }
 
     void RunOnUiThread(Action action)

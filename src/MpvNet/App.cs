@@ -11,7 +11,7 @@ namespace MpvNet;
 
 public class AppClass : IDisposable
 {
-    const int SelectMenuVersion = 5;
+    const int SelectMenuVersion = 6;
     const string DonationPortalUrl = "https://www.gestaodesistemas.com.br/mpvnet";
     const string OfficialWebsiteUrl = "https://www.gestaodesistemas.com.br/mpvnet";
 
@@ -347,6 +347,7 @@ public class AppClass : IDisposable
         AddMenuItem("Edit config file", "script-binding select/edit-config-file");
         AddMenuItem("Edit key bindings", "script-binding select/edit-input-conf");
         AddMenuItem("Help", "script-binding stats/display-page-4-toggle");
+        AddMenuItem("Copy playback diagnostics", "script-message-to mpvnet copy-playback-diagnostics");
         AddMenuItem("Online documentation", "script-binding select/open-docs");
         AddMenuItem("Support", "-");
         AddMenuItem("Help the player", $"script-message-to mpvnet shell-execute {DonationUrl}");
