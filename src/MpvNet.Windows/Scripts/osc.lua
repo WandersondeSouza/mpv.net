@@ -6,6 +6,9 @@ local assdraw = require 'mp.assdraw'
 local msg = require 'mp.msg'
 local opt = require 'mp.options'
 
+local playlist_title_prefix = "${!playlist-count==1:[${playlist-pos-1}/${playlist-count}] }"
+local default_title = playlist_title_prefix .. "${media-title}"
+
 --
 -- Parameters
 --
@@ -40,7 +43,7 @@ local user_opts = {
     seekrangealpha = 200,       -- transparency of seekranges
     seekbarkeyframes = true,    -- use keyframes when dragging the seekbar
     scrollcontrols = true,      -- allow scrolling when hovering certain OSC elements
-    title = "${!playlist-count==1:[${playlist-pos-1}/${playlist-count}] }${media-title}",
+    title = default_title,
                                 -- to be shown as OSC title
     tooltipborder = 1,          -- border of tooltip in bottom/topbar
     timetotal = false,          -- display total time instead of remaining time?
@@ -2438,9 +2441,11 @@ local function osc_init()
     ne = new_element("title", "button")
 
     ne.content = function ()
-        local title = state.forced_title or
-                      mp.command_native({"expand-text", user_opts.title})
-        title = title:gsub("\n", " ")
+        local title = state.forced_title
+        if not title and user_opts.title == default_title and type(state.mpvnet_window_title) == "string" then
+            title = mp.command_native({"expand-text", playlist_title_prefix}) .. state.mpvnet_window_title
+        end
+        title = (title or mp.command_native({"expand-text", user_opts.title})):gsub("\n", " ")
         return title ~= "" and mp.command_native({"escape-ass", title}) or "mpv"
     end
     bind_mouse_buttons("title")

@@ -67,8 +67,6 @@ public partial class MainForm
                 return;
 
             Interlocked.Exchange(ref _mediaTransportLoadedGeneration, generation);
-            SetTitleInternal();
-
             int interval = (int)(Player.Duration.TotalMilliseconds / 100);
 
             if (interval < 100)

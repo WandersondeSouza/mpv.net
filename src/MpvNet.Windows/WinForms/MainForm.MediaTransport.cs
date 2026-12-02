@@ -222,7 +222,7 @@ public partial class MainForm
             snapshot = snapshot with { Position = ReadMediaTransportPosition() };
 
         if ((change & MediaTransportChange.Metadata) != 0)
-            _mediaTransportMetadata = ReadMediaTransportMetadata();
+            _mediaTransportMetadata = ReadMediaTransportMetadata(SetTitleInternal());
 
         if ((change & (MediaTransportChange.Metadata | MediaTransportChange.Artwork)) != 0)
             snapshot = ResolveAudioArtwork(snapshot with { Metadata = _mediaTransportMetadata }, generation);
@@ -233,7 +233,7 @@ public partial class MainForm
     TimeSpan ReadMediaTransportPosition() =>
         MediaTransportSnapshot.FromSeconds(Player.GetPropertyDouble("time-pos", false));
 
-    MediaTransportMetadata ReadMediaTransportMetadata()
+    MediaTransportMetadata ReadMediaTransportMetadata(string? expandedWindowTitle)
     {
         string path = Player.GetPropertyString("path");
         bool albumArt = Player.GetPropertyBool("current-tracks/video/albumart", false);
@@ -248,9 +248,13 @@ public partial class MainForm
                 ? track
                 : null;
 
+        // Validate the original expansion before formatting can hide a path or URL.
+        string mediaTitle = MediaTransportMetadataBuilder.GetSafeTitle(expandedWindowTitle) != null
+            ? Text
+            : Player.GetPropertyString("media-title");
         return MediaTransportMetadataBuilder.Build(new(
             Path: path,
-            MediaTitle: Player.GetPropertyString("media-title"),
+            MediaTitle: mediaTitle,
             FileName: Player.GetPropertyString("filename/no-ext"),
             HasVideo: hasVideo,
             HasAudio: hasAudio,

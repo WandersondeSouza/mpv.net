@@ -602,27 +602,27 @@ public partial class MainForm : Form
         }
     }
     
-    void SetTitle() => BeginInvoke(SetTitleInternal);
+    void SetTitle() => BeginInvoke(() => SetTitleInternal());
 
-    void SetTitleInternal()
+    string? SetTitleInternal()
     {
         string? title = Title;
 
         if (title == "${filename}" && Player.Path.ContainsEx("://"))
             title = "${media-title}";
 
-        string text = Player.Expand(title);
-
-        if (text == "(unavailable)" || Player.PlaylistPos == -1)
-            text = AppInfo.Product;
-        else
-            text = TitleHelp.NormalizeMediaTitle(text);
+        string? expandedTitle = Player.Expand(title);
+        if (expandedTitle == "(unavailable)" || Player.GetPropertyInt("playlist-pos") == -1)
+            expandedTitle = null;
+        string text = expandedTitle != null ? TitleHelp.NormalizeMediaTitle(expandedTitle) : AppInfo.Product;
 
         if (Text != text)
         {
             Text = text;
             Player.SetPropertyString(OscWindowTitleProperty, Text);
         }
+
+        return expandedTitle;
     }
 
     void NormalizeLoadedMediaTitle()
@@ -1022,7 +1022,11 @@ public partial class MainForm : Form
 
     void PropChangeVid(string value) => Player.VID = value;
 
-    void PropChangeTitle(string value) { Title = value; SetTitle(); }
+    void PropChangeTitle(string value)
+    {
+        Title = value;
+        UpdateMediaTransport(MediaTransportChange.Metadata);
+    }
     
     void PropChangeEdition(int value) => Player.Edition = value;
     

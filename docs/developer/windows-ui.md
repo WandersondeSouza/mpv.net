@@ -134,6 +134,10 @@ botão que executa `cycle fullscreen` e troca de glifo conforme o estado.
 Onde o layout exibe a barra de título do OSC, o texto vem de
 `user-data/mpvnet/window-title`, publicado pela janela WinForms, e o ícone
 do aplicativo é desenhado em ASS para acompanhar a escala e a transparência.
+A faixa de reprodução do OSC usa a mesma propriedade no título padrão e
+mantém o prefixo da playlist. Ela usa `media-title` quando a propriedade
+da janela está indisponível. O ajuste `title` do OSC e o título de capítulo
+durante a prévia de busca continuam disponíveis.
 A visibilidade segue `windowcontrols` e as preferências do OSC.
 
 O padrão distribuído permanece `visibility=auto`, com `boxvideo=no` e
@@ -204,8 +208,12 @@ metadados, faixas, duração, capacidade de busca, navegação e capítulos por
 evento. Atualizações enfileiradas carregam a geração do item e são descartadas
 quando o player troca de mídia ou fecha. A miniatura da barra de tarefas
 reaproveita a contagem observada de capítulos.
-Streams de rede mantêm o título dinâmico do mpv. A normalização automática
-da janela só grava `force-media-title` para mídia local.
+O SMTC publica o mesmo título formatado da janela desde o primeiro item.
+Mudanças observadas no título ou nos metadados atualizam a janela, o OSC e o
+SMTC. O texto expandido é verificado antes da formatação para evitar
+a publicação de caminhos e URLs, com os metadados seguros do mpv como
+alternativa. Streams de rede mantêm o título dinâmico do mpv. A normalização
+automática da janela só grava `force-media-title` para mídia local.
 O controller elimina snapshots iguais e o adapter compara metadados antes de
 executar `ClearAll`/`Update`. Consulte a
 [cadência recomendada pela Microsoft](https://learn.microsoft.com/en-us/windows/apps/develop/media-playback/system-media-transport-controls).

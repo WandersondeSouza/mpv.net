@@ -45,18 +45,20 @@ public static class MediaTransportMetadataBuilder
     {
         foreach (string? candidate in candidates)
         {
-            string? cleanCandidate = Clean(candidate);
-            if (!string.IsNullOrEmpty(cleanCandidate) && !ContainsCredentials(cleanCandidate))
-            {
-                if (IsUri(cleanCandidate) || LooksLikePathOrUrl(cleanCandidate))
-                    continue;
-
-                return cleanCandidate;
-            }
+            if (GetSafeTitle(candidate) is string safeTitle)
+                return safeTitle;
         }
 
         string pathLabel = GetSafePathLabel(candidates.LastOrDefault());
         return string.IsNullOrEmpty(pathLabel) ? "Untitled" : pathLabel;
+    }
+
+    internal static string? GetSafeTitle(string? value)
+    {
+        string? cleaned = Clean(value);
+        return cleaned != null && !ContainsCredentials(cleaned) && !IsUri(cleaned) && !LooksLikePathOrUrl(cleaned)
+            ? cleaned
+            : null;
     }
 
     static string GetSafePathLabel(string? value)

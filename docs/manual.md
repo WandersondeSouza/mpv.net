@@ -139,8 +139,10 @@ A preparação de dependências e os caminhos estão em
 ## Controles de mídia do Windows
 
 Os controles do Windows podem mostrar título, capa e posição e enviar comandos
-de reprodução ao player. A barra da miniatura oferece anterior, próximo,
-capítulos e Play/Pause. Ela também tem um botão para apoiar o projeto.
+de reprodução ao player. O título acompanha o da janela desde o primeiro item,
+com um título alternativo quando o texto expandido contém um caminho ou URL.
+A barra da miniatura oferece anterior, próximo, capítulos e Play/Pause.
+Ela também tem um botão para apoiar o projeto.
 A busca depende da capacidade da mídia. Os controles do sistema continuam
 ativos em tela cheia. Consulte a [integração do Windows](developer/windows-ui.md#controles-de-mídia-do-windows).
 
@@ -168,6 +170,7 @@ Para usar uma imagem de sua escolha, selecione a faixa de vídeo no menu
 
 Pressione `Del` ou use **Exibir → Alternar visibilidade do OSC** para alternar
 entre automático, sempre visível e oculto durante a sessão.
+Por padrão, o título da faixa de reprodução acompanha o da janela.
 
 Para começar sempre com os controles visíveis e reservar espaço para eles no
 layout padrão, crie ou edite `script-opts/osc.conf` na

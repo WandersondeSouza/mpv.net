@@ -44,6 +44,15 @@ public sealed class MediaTransportMetadataTests
         Assert.Equal(MediaTransportMediaType.Video, metadata.MediaType);
     }
 
+    [Theory]
+    [InlineData("Bon Jovi “Livin’ on a Prayer” | Rock Hall", "Bon Jovi “Livin’ on a Prayer” | Rock Hall")]
+    [InlineData("https://user:secret@example.com/video?token=private", null)]
+    [InlineData(@"C:\private\video.mp4", null)]
+    public void ExpandedWindowTitleIsValidatedBeforeFormatting(string title, string? expected)
+    {
+        Assert.Equal(expected, MediaTransportMetadataBuilder.GetSafeTitle(title));
+    }
+
     [Fact]
     public void FallsBackToLocalFileNameWithoutExtension()
     {
