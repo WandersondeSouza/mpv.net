@@ -170,7 +170,7 @@ public partial class MainPlayer
         SetPropertyString("screenshot-directory", "~~desktop/");
 
         SetPropertyString("osd-msg1", "${?playlist-playing-pos==-1:" + _("Drop files or URLs to play here.") + "}");
-        SetPropertyString("osd-playing-msg", "${media-title}");
+        SetPropertyString("osd-playing-msg", formHandle == IntPtr.Zero ? "${media-title}" : DefaultPlayingMessage);
         SetPropertyString("osc", "no");
         
         UsedInputConfContent = App.InputConf.GetContent();
@@ -258,7 +258,10 @@ public partial class MainPlayer
         RegisterHook("on_unload", PlaybackDiagnosticUnloadHook, 50);
 
         if (formHandle != IntPtr.Zero)
+        {
+            RegisterHook("on_loaded", PlayingTitleHookUserData, 50);
             TrackEventTask(Task.Run(() => EventLoop(PlayerCancellationToken), PlayerCancellationToken));
+        }
 
         // otherwise shutdown is raised before media files are loaded,
         // this means Lua scripts that use idle might not work correctly

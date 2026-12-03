@@ -140,6 +140,12 @@ da janela está indisponível. O ajuste `title` do OSC e o título de capítulo
 durante a prévia de busca continuam disponíveis.
 A visibilidade segue `windowcontrols` e as preferências do OSC.
 
+O aviso de início da reprodução é exibido pelo OSD nativo. No hook `on_loaded`,
+o frontend expande e formata o título da janela para o item atual e publica o
+texto em `user-data/mpvnet/playing-title`. O padrão de `osd-playing-msg` usa
+essa propriedade ao iniciar cada item. Configurações explícitas de
+`osd-playing-msg`, a duração e o nível do OSD continuam sob controle do mpv.
+
 O padrão distribuído permanece `visibility=auto`, com `boxvideo=no` e
 `sub_margins=no`. `Del` executa `script-binding osc/visibility`; a alternância
 não persiste estado. A preferência de inicialização pertence ao próprio OSC,

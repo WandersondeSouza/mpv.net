@@ -52,6 +52,17 @@ public static class TitleHelp
         return string.IsNullOrWhiteSpace(title) ? GetDefaultMediaTitle() : title;
     }
 
+    public static string TrimWindowTitleTemplate(string template)
+    {
+        if (template.EndsWith("} - mpv"))
+            return template[..^6];
+
+        return template.EndsWith("} - mpv.net") ? template[..^10] : template;
+    }
+
+    public static string FormatWindowTitle(string? title) =>
+        title is null ? AppInfo.Product : NormalizeMediaTitle(title);
+
     public static string? GetAutomaticMediaTitleOverride(string path, string title)
     {
         // A network stream can publish a different title without reloading.

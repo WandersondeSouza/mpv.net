@@ -14,6 +14,28 @@ namespace MpvNet;
 
 public partial class MainPlayer
 {
+    const ulong PlayingTitleHookUserData = 8;
+    const string PlayingTitleProperty = "user-data/mpvnet/playing-title";
+    const string DefaultPlayingMessage = "${" + PlayingTitleProperty + ":${media-title}}";
+
+    public string? ExpandWindowTitle(string? template)
+    {
+        if (template == "${filename}" && GetPropertyString("path").Contains("://", StringComparison.Ordinal))
+            template = "${media-title}";
+
+        string title = Expand(template);
+        return title == "(unavailable)" || GetPropertyInt("playlist-pos") == -1 ? null : title;
+    }
+
+    void PublishPlayingTitle()
+    {
+        // mpv expands osd-playing-msg on the first playback restart, which can
+        // precede the frontend's file-loaded and title change callbacks.
+        string template = TitleHelp.TrimWindowTitleTemplate(GetPropertyString("title"));
+        string? title = ExpandWindowTitle(template);
+        SetPropertyString(PlayingTitleProperty, TitleHelp.FormatWindowTitle(title));
+    }
+
     internal const ulong PlaylistTitleHookUserData = 2;
     public const string LoadfileOptionsInsertionIndex = "-1";
     // Legacy constant retained for binary/source consumers. The automatic policy

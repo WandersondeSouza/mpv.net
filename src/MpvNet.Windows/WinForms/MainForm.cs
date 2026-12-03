@@ -606,15 +606,8 @@ public partial class MainForm : Form
 
     string? SetTitleInternal()
     {
-        string? title = Title;
-
-        if (title == "${filename}" && Player.Path.ContainsEx("://"))
-            title = "${media-title}";
-
-        string? expandedTitle = Player.Expand(title);
-        if (expandedTitle == "(unavailable)" || Player.GetPropertyInt("playlist-pos") == -1)
-            expandedTitle = null;
-        string text = expandedTitle != null ? TitleHelp.NormalizeMediaTitle(expandedTitle) : AppInfo.Product;
+        string? expandedTitle = Player.ExpandWindowTitle(Title);
+        string text = TitleHelp.FormatWindowTitle(expandedTitle);
 
         if (Text != text)
         {
@@ -677,12 +670,7 @@ public partial class MainForm : Form
             if (string.IsNullOrEmpty(value))
                 return;
 
-            if (value.EndsWith("} - mpv"))
-                value = value[..^6];
-            else if (value.EndsWith("} - mpv.net"))
-                value = value[..^10];
-
-            _title = value;
+            _title = TitleHelp.TrimWindowTitleTemplate(value);
         }
     }
 

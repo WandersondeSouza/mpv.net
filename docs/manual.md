@@ -96,6 +96,10 @@ no layout padrão, mova o ponteiro para a parte superior do vídeo para
 mostrar o mesmo título da janela, o ícone do aplicativo e o botão **Tela cheia**.
 O botão também permite retornar ao modo janela.
 
+Por padrão, o aviso sobre o vídeo ao iniciar a reprodução usa o mesmo título
+da janela desde o primeiro item. `osd-playing-msg` permite personalizar ou
+desativar esse aviso.
+
 ### Abrir arquivos, playlists e pastas
 
 Arraste a mídia para a janela ou selecione **Arquivo → Abrir arquivos...**.

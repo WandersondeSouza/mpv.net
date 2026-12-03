@@ -94,6 +94,29 @@ public sealed class StartupLocalizationTests
         Assert.Equal(expected, actual);
     }
 
+    [Theory]
+    [InlineData("", "--keep-open=yes", "Faixa De Estreia")]
+    [InlineData("", "--title=${filename} - mpv.net", "Arquivo Local")]
+    [InlineData("osd-playing-msg=Mensagem do arquivo\n", "--title=${media-title}", "Mensagem do arquivo")]
+    [InlineData("osd-playing-msg=Mensagem do arquivo\n", "--osd-playing-msg=Mensagem da linha de comando", "Mensagem da linha de comando")]
+    [InlineData("", "--osd-playing-msg=", "")]
+    public async Task InitialPlaybackMessageUsesTheWindowTitleAndRespectsOverrides(
+        string mpvConfig, string argument, string expected)
+    {
+        using TestDirectory mediaDirectory = new();
+        string media = NativePlaylistTitleTests.WriteWave(mediaDirectory.Path, "arquivo_local.wav", "faixa de \"estreia\"");
+        const string probe = """
+            -- Lua subtracts 50 from its priority before registering the native hook.
+            mp.add_hook("on_loaded", 150, function()
+                local message = mp.get_property("osd-playing-msg", "")
+                mp.set_property("user-data/test-playing-message", mp.command_native({"expand-text", message}))
+            end)
+            """;
+        string actual = await ReadStartupProperty("user-data/test-playing-message",
+            "auto-load-folder=no\n", mpvConfig, ["--pause=yes", argument, media], expected: null, script: probe);
+        Assert.Equal(expected, actual);
+    }
+
     static Task<string> ReadStartupMessage(string frontendConfig, string mpvConfig, params string[] arguments) =>
         ReadStartupProperty("osd-msg1", frontendConfig, mpvConfig, arguments);
 
@@ -101,11 +124,17 @@ public sealed class StartupLocalizationTests
         ReadStartupProperty(property, frontendConfig, mpvConfig, arguments, expected: null);
 
     static async Task<string> ReadStartupProperty(string property, string frontendConfig, string mpvConfig,
-        string[] arguments, string? expected)
+        string[] arguments, string? expected, string? script = null)
     {
         using TestDirectory directory = new();
         File.WriteAllText(Path.Combine(directory.Path, "mpvnet.conf"), frontendConfig);
         File.WriteAllText(Path.Combine(directory.Path, "mpv.conf"), mpvConfig);
+        if (script != null)
+        {
+            string scripts = Path.Combine(directory.Path, "scripts");
+            Directory.CreateDirectory(scripts);
+            File.WriteAllText(Path.Combine(scripts, "probe.lua"), script);
+        }
         string pipeName = "mpvnet-startup-test-" + Guid.NewGuid().ToString("N");
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "mpvnet.exe"))
         {
