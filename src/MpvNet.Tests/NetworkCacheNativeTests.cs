@@ -14,10 +14,10 @@ namespace MpvNet.Tests;
 public sealed class NetworkCacheNativeTests
 {
     [Theory]
-    [InlineData("m3u8_native", false, 512, 64, 240)]
-    [InlineData("http_dash_segments", false, 512, 64, 240)]
-    [InlineData("m3u8_native", true, 512, 64, 240)]
-    [InlineData("http_dash_segments", true, 512, 64, 240)]
+    [InlineData("m3u8_native", false, 512, 64, 600)]
+    [InlineData("http_dash_segments", false, 512, 64, 600)]
+    [InlineData("m3u8_native", true, 512, 64, 600)]
+    [InlineData("http_dash_segments", true, 512, 64, 600)]
     public async Task ResolvedManifestEvidenceSelectsNativeLimitsWithoutReloading(string protocol, bool live, int mib, int back, int seconds)
     {
         using TestDirectory directory = new();
@@ -38,9 +38,29 @@ public sealed class NetworkCacheNativeTests
     }
 
     [Theory]
-    [InlineData("ftp://example.invalid/media.wav", 512, 64, 240)]
-    [InlineData("ftps://example.invalid/media.wav", 512, 64, 240)]
-    [InlineData("sftp://example.invalid/media.wav", 512, 64, 240)]
+    [InlineData("https://example.invalid/service/page", 70)]
+    [InlineData("https://example.invalid/service/index.m3u8", 240)]
+    public async Task LateLiveEvidencePromotesBothNativeTimeLimitsWithoutReloading(string url, int initialSeconds)
+    {
+        using TestDirectory directory = new();
+        string media = NativePlaylistTitleTests.WriteWave(directory.Path, "fixture.wav");
+        using var player = new ResolvedPlayer(media, "m3u8_native", true);
+        NativePlaylistTitleTests.CreateNativePlayer(player);
+        // Inject the resolver result after the automatic on_load hook has run.
+        Assert.True(player.RegisterHook("on_load", 10, 60));
+        await Load(player, url);
+        Assert.Equal(((double)initialSeconds, (double)initialSeconds), player.TimeLimitsBeforeResolution);
+        Assert.Equal(600, player.GetPropertyDouble("options/cache-secs"));
+        Assert.Equal(600, player.GetPropertyDouble("options/demuxer-readahead-secs"));
+        Assert.False(player.GetPropertyBool("options/cache-pause-initial"));
+        Assert.Equal(1, player.GetPropertyDouble("options/cache-pause-wait"));
+        Assert.Equal(1, player.LoadCount);
+    }
+
+    [Theory]
+    [InlineData("ftp://example.invalid/media.wav", 512, 64, 600)]
+    [InlineData("ftps://example.invalid/media.wav", 512, 64, 600)]
+    [InlineData("sftp://example.invalid/media.wav", 512, 64, 600)]
     [InlineData("rtsp://example.invalid/live", 128, 16, 90)]
     [InlineData("rtmp://example.invalid/live", 128, 16, 90)]
     [InlineData("rtmps://example.invalid/live", 128, 16, 90)]
@@ -70,9 +90,10 @@ public sealed class NetworkCacheNativeTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HttpVodUsesLargerNativeCeilingAndLocalItemRestoresOriginalOptions(bool disabled)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task HttpVodUsesLargerNativeCeilingAndRestoresOriginalOptions(bool disabled, bool stopBeforeLocal)
     {
         using TestDirectory directory = new();
         string media = NativePlaylistTitleTests.WriteWave(directory.Path, "local.wav", seconds: 10);
@@ -84,12 +105,26 @@ public sealed class NetworkCacheNativeTests
             using var player = NativePlaylistTitleTests.CreateNativePlayer();
             long initial = player.GetPropertyLong("options/demuxer-max-bytes");
             string initialWait = player.GetPropertyString("options/cache-pause-wait");
+            double initialCacheSeconds = player.GetPropertyDouble("options/cache-secs");
+            double initialReadahead = player.GetPropertyDouble("options/demuxer-readahead-secs");
             await Load(player, server.Url);
             Assert.Equal(disabled ? initial : 512L * 1024 * 1024, player.GetPropertyLong("options/demuxer-max-bytes"));
             Assert.Equal(disabled ? initialWait : "3.000000", player.GetPropertyString("options/cache-pause-wait"));
+            Assert.Equal(disabled ? initialCacheSeconds : 600, player.GetPropertyDouble("options/cache-secs"));
+            Assert.Equal(disabled ? initialReadahead : 600, player.GetPropertyDouble("options/demuxer-readahead-secs"));
+            if (stopBeforeLocal)
+            {
+                player.CommandV("stop");
+                await NativePlaylistTitleTests.WaitUntil(() => player.GetPropertyBool("idle-active", false));
+                await NativePlaylistTitleTests.WaitUntil(() =>
+                    player.GetPropertyDouble("options/cache-secs") == initialCacheSeconds &&
+                    player.GetPropertyDouble("options/demuxer-readahead-secs") == initialReadahead);
+            }
             await Load(player, media);
             Assert.Equal(initial, player.GetPropertyLong("options/demuxer-max-bytes"));
             Assert.Equal(initialWait, player.GetPropertyString("options/cache-pause-wait"));
+            Assert.Equal(initialCacheSeconds, player.GetPropertyDouble("options/cache-secs"));
+            Assert.Equal(initialReadahead, player.GetPropertyDouble("options/demuxer-readahead-secs"));
             player.Dispose(); // Shutdown and late calls are safe with a session having existed.
             player.CommandV("stop");
         }
@@ -197,11 +232,14 @@ public sealed class NetworkCacheNativeTests
     sealed class ResolvedPlayer(string media, string protocol, bool? live, string source = "") : MainPlayer
     {
         internal int LoadCount;
+        internal (double Cache, double Readahead) TimeLimitsBeforeResolution;
         internal override void OnHook(MpvEventSnapshot snapshot)
         {
             if (snapshot.HookName == "on_load" && snapshot.ReplyUserData == 10)
             {
                 LoadCount++;
+                TimeLimitsBeforeResolution = (GetPropertyDouble("options/cache-secs"),
+                    GetPropertyDouble("options/demuxer-readahead-secs"));
                 SetPropertyString("stream-open-filename", media);
                 SetPropertyString("user-data/mpv/ytdl/json-subprocess-result/stdout",
                     JsonSerializer.Serialize(new { is_live = live, duration = 60, protocol, url = "https://signed.invalid/?token=secret" }));

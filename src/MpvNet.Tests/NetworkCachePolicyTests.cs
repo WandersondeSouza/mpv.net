@@ -68,27 +68,31 @@ public sealed class NetworkCachePolicyTests
     }
 
     [Theory]
-    [InlineData(NetworkMediaKind.HttpProgressive, true, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.HttpProgressive, false, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.OnlineResolver, true, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.OnlineResolver, false, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.Dash, true, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.Hls, true, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.Hls, false, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.Dash, false, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.Rtsp, false, 128, 16, 90)]
-    [InlineData(NetworkMediaKind.Rtmp, false, 128, 16, 90)]
-    [InlineData(NetworkMediaKind.DatagramLive, false, 128, 16, 90)]
-    [InlineData(NetworkMediaKind.GenericNetwork, false, 64, 8, 70)]
-    [InlineData(NetworkMediaKind.FtpFile, true, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.SftpFile, true, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.FtpFile, false, 512, 64, 240)]
-    [InlineData(NetworkMediaKind.SftpFile, false, 512, 64, 240)]
-    public void AutomaticPolicyBoundsForwardBackwardAndTimeWithoutEnablingDisk(NetworkMediaKind kind, bool vod, int mib, int back, int seconds)
+    [InlineData(NetworkMediaKind.HttpProgressive, true, false, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.HttpProgressive, false, true, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.HttpProgressive, false, false, 512, 64, 240)]
+    [InlineData(NetworkMediaKind.OnlineResolver, true, false, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.OnlineResolver, false, true, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.OnlineResolver, false, false, 64, 8, 70)]
+    [InlineData(NetworkMediaKind.Dash, true, false, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.Hls, true, false, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.Hls, false, true, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.Dash, false, true, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.Hls, false, false, 512, 64, 240)]
+    [InlineData(NetworkMediaKind.Dash, false, false, 512, 64, 240)]
+    [InlineData(NetworkMediaKind.Rtsp, false, true, 128, 16, 90)]
+    [InlineData(NetworkMediaKind.Rtmp, false, true, 128, 16, 90)]
+    [InlineData(NetworkMediaKind.DatagramLive, false, true, 128, 16, 90)]
+    [InlineData(NetworkMediaKind.GenericNetwork, false, false, 64, 8, 70)]
+    [InlineData(NetworkMediaKind.FtpFile, true, false, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.SftpFile, true, false, 512, 64, 600)]
+    [InlineData(NetworkMediaKind.FtpFile, false, false, 512, 64, 240)]
+    [InlineData(NetworkMediaKind.SftpFile, false, false, 512, 64, 240)]
+    public void AutomaticPolicyBoundsForwardBackwardAndTimeWithoutEnablingDisk(NetworkMediaKind kind, bool vod, bool live, int mib, int back, int seconds)
     {
         WithAutomatic(() =>
         {
-            string options = NetworkCachePolicy.Resolve(new NetworkCacheMedia(kind, vod, !vod), new HashSet<string>()).Options;
+            string options = NetworkCachePolicy.Resolve(new NetworkCacheMedia(kind, vod, live), new HashSet<string>()).Options;
             Assert.Contains($"demuxer-max-bytes={mib}MiB", options);
             Assert.Contains($"demuxer-max-back-bytes={back}MiB", options);
             Assert.Contains($"cache-pause-initial={(vod ? "yes" : "no")}", options);
@@ -136,8 +140,8 @@ public sealed class NetworkCachePolicyTests
             string options = NetworkCachePolicy.Resolve(media, new HashSet<string>()).Options;
             Assert.Contains("demuxer-max-bytes=512MiB", options);
             Assert.Contains("demuxer-max-back-bytes=64MiB", options);
-            Assert.Contains("cache-secs=240", options);
-            Assert.Contains("demuxer-readahead-secs=240", options);
+            Assert.Contains("cache-secs=600", options);
+            Assert.Contains("demuxer-readahead-secs=600", options);
             Assert.Contains("cache-pause-wait=3", options);
         });
     }

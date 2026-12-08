@@ -443,18 +443,21 @@ tratados como contínuos. Arquivos locais nunca são promovidos a rede.
 
 | Grupo de mídia | À frente | Para trás | Prefetch em segundos | Espera inicial/retomada |
 | --- | ---: | ---: | ---: | --- |
-| HTTP/HTTPS progressivo, HLS/DASH VOD ou live, yt-dlp identificado e FTP/FTPS/SFTP | 512 MiB | 64 MiB | 240 | VOD: inicial sim, 3 s; live/incerto: inicial não, 1 s |
+| HTTP/HTTPS progressivo, HLS/DASH, FTP/FTPS/SFTP e yt-dlp com VOD ou live confirmado | 512 MiB | 64 MiB | 600 | VOD: inicial sim, 3 s; live: inicial não, 1 s |
+| HTTP/HTTPS progressivo, HLS/DASH e FTP/FTPS/SFTP ainda sem confirmação de VOD ou live | 512 MiB | 64 MiB | 240 | inicial não; 1 s |
 | RTSP / RTMP / RTMPS / UDP / TCP / SRT / SRTP | 128 MiB | 16 MiB | 90 | inicial não; 1 s |
 | Fontes ainda não identificadas | 64 MiB | 8 MiB | 70 | inicial não; 1 s |
 | Arquivo local | nenhuma opção automática | — | — | — |
 
 HTTP e HTTPS compartilham o classificador e a política: TLS não reduz os tetos.
 Uma página de serviço ainda sem resultado do resolvedor, ou um protocolo genérico
-sem identificação, usa o grupo de 64 MiB/70 s; depois da identificação, yt-dlp
-entra no grupo maior. A classificação VOD/live continua determinando a espera,
-separadamente dos tetos de bytes/tempo. Uma janela de manifesto curta ou a
-produção em tempo real pode impedir preenchimento maior. Os 240 s não são
-espera obrigatória, reserva de memória nem atraso imposto à live.
+sem identificação, usa o grupo de 64 MiB/70 s. Depois da confirmação de VOD ou
+live, o teto passa a 600 s. Em HLS/DASH direto, a extensão ou uma janela DVR
+finita por si só mantêm a classificação incerta. O teto controla a leitura à
+frente durante a reprodução. A espera inicial e a retomada usam os limites da
+última coluna. Em live, o preenchimento depende da janela e da distância ao
+ponto ao vivo. Em memória, 512 MiB comportam aproximadamente 537 s a 8 Mbit/s
+ou 358 s a 12 Mbit/s antes da sobrecarga de pacotes, mesmo com teto de 600 s.
 
 São tetos do demuxer, não reservas ou duração garantida. `cache=yes` e
 `cache-pause=yes` habilitam o mecanismo nativo; `demuxer-max-bytes` e
@@ -662,6 +665,47 @@ Os nomes curtos de código são relativos a `src/MpvNet/`, salvo a área Windows
 indicada; os testes estão em `src/MpvNet.Tests/`. Não foram alterados runtime
 components, formatos de configuração nativos, assets visuais, codecs ou o motor
 de reprodução. Não houve commit, push, publicação ou deploy desta implementação.
+
+### Validação do teto de 600 s — 08/12/2026
+
+O teste HTTP local usou a libmpv normal `mpv v0.42.0-269-gafd386480`, sem
+interface (`vo=null`, `ao=null`, `hwdec=no`). Cada amostra H.264/AAC em MKV
+tinha 25 min, a 6 ou 12 Mbit/s. O servidor entregou a até 32 MiB/s por
+conexão, com suporte a `Range`. A interrupção começou 40 s após o início da
+reprodução, durou 27 s e foi consumida a 16× para atravessar o cache em tempo
+de laboratório. A duração à frente usa a menor medida de áudio e vídeo.
+
+| Bitrate | Teto temporal/à frente | Cache utilizável antes da pausa | Rebuffer | Pico privado do processo |
+| --- | --- | ---: | ---: | ---: |
+| 6 Mbit/s | 240 s/512 MiB | 240 s | 1 pausa, 11,50 s | 456,2 MiB |
+| 6 Mbit/s | 600 s/512 MiB | 600 s | 0 | 640,4 MiB |
+| 6 Mbit/s | 600 s/1 GiB | 600 s | 0 | 762,8 MiB |
+| 12 Mbit/s | 240 s/512 MiB | 240,1 s | 1 pausa, 11,75 s | 633,1 MiB |
+| 12 Mbit/s | 600 s/512 MiB | 349,9 s | 1 pausa, 4,94 s | 639,7 MiB |
+| 12 Mbit/s | 600 s/1 GiB | 600 s | 0 | 1.152,8 MiB |
+
+Os valores são de uma rodada a 6 Mbit/s e da mediana de três a 12 Mbit/s.
+O primeiro evento de reprodução chegou entre 0,06 e 0,20 s no loopback. A
+12 Mbit/s, o pico amostrado de memória privada cresceu 513,13, 512,07 e
+513,59 MiB com 1 GiB. O teto adotado é 512 MiB, pois o limite para o aumento
+era 512 MiB. Em um cenário separado, o servidor encerrou o socket TCP com
+reset durante a reprodução normal. O libmpv voltou a pedir o arquivo via
+`Range` e os seis casos seguiram por 12 s de observação sem rebuffering.
+
+Em lives locais com segmentos de 2 s e janelas deslizantes de 10 e 50 s,
+foram aplicados diretamente os tetos de 240 e 600 s na libmpv. As medianas de
+atraso em relação ao último segmento completo foram **5,7 → 5,4 s** e
+**5,7 → 5,6 s** em HLS, e **9,6 → 9,7 s** e **49,7 → 49,4 s** em DASH.
+As diferenças ficaram abaixo de um segmento nas quatro comparações. A
+classificação conservadora e a aplicação automática por item foram verificadas
+na suíte nativa, com metadados simulados para representar o resolvedor.
+
+O aplicativo reproduziu FTP local e *Big Buck Bunny* do Internet Archive e
+do YouTube com yt-dlp `2026.12.06`. Os três itens alcançaram reprodução e
+reportaram os dois limites temporais em 600 s via IPC. O teste de FTP local
+exercitou FTP simples. FTPS e SFTP tiveram aplicação de opções validada por
+fixtures. Os resultados prolongados de serviços externos e o checklist visual
+completo ficam fora desta rodada.
 
 ### Ampliação e agrupamento dos tetos — 08/11/2026
 

@@ -125,7 +125,11 @@ Consulte o [diagnóstico de streaming](developer/mpv-integration.md#diagnóstico
 e a [orientação do yt-dlp sobre cookies](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
 
 **Cache → Cache automático de streaming** vem ativado. A mudança vale para o
-próximo item. Opções explícitas do mpv têm prioridade. A retomada, quando
+próximo item. Vídeos sob demanda e lives identificadas em HTTP/HTTPS, FTP e
+serviços compatíveis com yt-dlp podem acumular até 10 minutos de mídia à frente
+durante a reprodução. A quantidade efetiva depende do limite em bytes, da taxa
+de bits, da velocidade da conexão e do conteúdo disponível na origem. A espera
+inicial continua curta. Opções explícitas do mpv têm prioridade. A retomada, quando
 aplicável a uma falha transitória de live, usa até três tentativas. Consulte
 [limites, migração e recuperação](developer/mpv-integration.md#cache-automático-por-item).
 

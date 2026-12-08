@@ -293,14 +293,15 @@ public static class NetworkCachePolicy
         if (!App.AutomaticNetworkCache || !isNetwork || media.Kind == NetworkMediaKind.None)
             return new(media.Kind, "off", "");
 
-        // Unknown manifests/pages may be live. Do not add a startup wait until
-        // VOD has been established from resolved metadata, rather than a suffix.
+        // A manifest suffix alone proves neither VOD nor live. Keep the shorter
+        // readahead until classification confirms the playback type.
+        bool confirmed = media.IsVod || media.IsLive;
         (int forward, int back, int seconds) = media.Kind switch
         {
             NetworkMediaKind.Rtsp or NetworkMediaKind.Rtmp or NetworkMediaKind.DatagramLive => (128, 16, 90),
             NetworkMediaKind.HttpProgressive or NetworkMediaKind.Hls or NetworkMediaKind.Dash or
-                NetworkMediaKind.FtpFile or NetworkMediaKind.SftpFile => (512, 64, 240),
-            NetworkMediaKind.OnlineResolver when media.IsVod || media.IsLive => (512, 64, 240),
+                NetworkMediaKind.FtpFile or NetworkMediaKind.SftpFile => (512, 64, confirmed ? 600 : 240),
+            NetworkMediaKind.OnlineResolver when confirmed => (512, 64, 600),
             _ => (64, 8, 70)
         };
         string options = $"cache=yes,cache-pause=yes,cache-pause-initial={(media.IsVod ? "yes" : "no")},cache-pause-wait={(media.IsVod ? 3 : 1)},demuxer-max-bytes={forward}MiB,demuxer-max-back-bytes={back}MiB,cache-secs={seconds},demuxer-readahead-secs={seconds}";
