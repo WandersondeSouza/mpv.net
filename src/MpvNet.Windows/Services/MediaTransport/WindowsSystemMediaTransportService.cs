@@ -81,7 +81,7 @@ public sealed class WindowsSystemMediaTransportService : IMediaTransportService
 
                 if (_published?.Metadata != normalized.Metadata)
                 {
-                    Log.Debug($"SMTC metadata changed. type={normalized.Metadata.MediaType}, localCover={normalized.Metadata.ThumbnailPath != null}");
+                    Log.Debug($"SMTC metadata changed. type={normalized.Metadata.MediaType}, localCover={normalized.Metadata.ThumbnailPng != null || normalized.Metadata.ThumbnailPath != null}");
                     ClearThumbnailUnsafe();
                     PublishMetadataUnsafe(normalized.Metadata);
                     StartThumbnailUnsafe(normalized.Metadata);

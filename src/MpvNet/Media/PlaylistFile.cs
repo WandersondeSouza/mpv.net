@@ -13,13 +13,26 @@ public static class PlaylistFile
 {
     public static string WriteTempM3u(IEnumerable<PlaylistFileItem> items)
     {
-        Directory.CreateDirectory(App.TempFolder);
-        string path = Path.Combine(App.TempFolder, Guid.NewGuid() + ".m3u8");
+        string path = Path.Combine(App.SessionTempFolder, Guid.NewGuid() + ".m3u8");
 
         FileHelp.WriteAllTextAtomic(path, CreateM3uContent(items));
         lock (App.TempFiles)
             App.TempFiles.Add(path);
         return path;
+    }
+
+    internal static void DeleteTempM3u(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            lock (App.TempFiles)
+                App.TempFiles.Remove(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"Temporary playlist unavailable for cleanup: {ex.GetType().Name}");
+        }
     }
 
     internal static string CreateM3uContent(IEnumerable<PlaylistFileItem> items)

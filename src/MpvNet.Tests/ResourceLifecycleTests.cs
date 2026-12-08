@@ -75,6 +75,43 @@ public sealed class ResourceLifecycleTests
         Assert.Empty(app.TempFiles);
     }
 
+    [Fact]
+    public void TemporaryCleanupPreservesActiveAndRecentSessionsAndRemovesAbandonedData()
+    {
+        using TestDirectory directory = new();
+        using var first = new TemporarySession(directory.Path);
+        using var second = new TemporarySession(directory.Path);
+        Assert.Empty(Directory.GetFileSystemEntries(directory.Path));
+        string active = first.GetDirectory();
+        string recent = second.GetDirectory();
+        Assert.NotEqual(active, recent);
+        File.WriteAllText(Path.Combine(active, "media-info.txt"), "first");
+        File.WriteAllText(Path.Combine(recent, "media-info.txt"), "second");
+
+        string abandoned = Path.Combine(directory.Path, "Session-" + Guid.NewGuid().ToString("N"));
+        string nested = Path.Combine(abandoned, "Artwork");
+        Directory.CreateDirectory(nested);
+        File.WriteAllText(Path.Combine(abandoned, TemporaryFileCleanup.LeaseName), "");
+        File.WriteAllText(Path.Combine(nested, "cover.png"), "image");
+        string unrelated = Path.Combine(directory.Path, "user.m3u8");
+        File.WriteAllText(unrelated, "#EXTM3U");
+        DateTime now = DateTime.UtcNow;
+        Directory.SetLastWriteTimeUtc(active, now.AddDays(-4));
+        Directory.SetLastWriteTimeUtc(abandoned, now.AddDays(-4));
+        File.SetLastWriteTimeUtc(unrelated, now.AddDays(-4));
+
+        TemporaryFileCleanup.Cleanup(directory.Path, now);
+        TemporaryFileCleanup.Cleanup(directory.Path, now);
+        Assert.Equal("first", File.ReadAllText(Path.Combine(active, "media-info.txt")));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(recent, "media-info.txt")));
+        Assert.False(Directory.Exists(abandoned));
+        Assert.True(File.Exists(unrelated));
+
+        first.Dispose();
+        Assert.False(Directory.Exists(active));
+        Assert.True(Directory.Exists(recent));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(7)]

@@ -133,6 +133,9 @@ inicial continua curta. Opções explícitas do mpv têm prioridade. A retomada,
 aplicável a uma falha transitória de live, usa até três tentativas. Consulte
 [limites, migração e recuperação](developer/mpv-integration.md#cache-automático-por-item).
 
+O buffer automático usa memória. Se você habilitar `cache-on-disk` no mpv,
+o próprio motor gerencia o arquivo temporário de streaming.
+
 **Geral → `save-network-urls-in-recent`** vem desativado. Se ativar, use
 apenas URLs cujos parâmetros você pode expor. O histórico fica em texto
 legível. O filtro exclui URLs com credenciais, fragmentos ou parâmetros
@@ -166,6 +169,12 @@ Windows. As preferências explícitas de faixa e o vídeo da mídia têm priorid
 - Em **Áudio → Manter cache de capas entre sessões**, selecione **Não** para
   usar arquivos temporários daquela sessão. Feche o editor e reinicie após
   alterar essas opções.
+
+O cache entre sessões guarda capas baixadas e fotos verificadas por até
+30 dias. Capas locais são copiadas em memória para os controles do Windows.
+As cópias temporárias usadas na janela ficam na pasta da sessão. Após um
+encerramento forçado, o player tenta limpar sessões abandonadas com mais de
+três dias ao abrir novamente.
 
 A busca online fica restrita a arquivos locais disponíveis. As consultas podem
 enviar nomes de artista e álbum, identificadores das tags e o IP da conexão.

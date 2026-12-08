@@ -57,7 +57,10 @@ public sealed class OnlineAudioArtwork : IDisposable
     public Task<string?> FindAsync(AudioArtworkIdentity identity, CancellationToken token) =>
         FindAsync(identity, true, token);
 
-    public Task<string?> FindAsync(AudioArtworkIdentity identity, bool networkEnabled, CancellationToken token) =>
+    public async Task<string?> FindAsync(AudioArtworkIdentity identity, bool networkEnabled, CancellationToken token) =>
+        (await FindImageAsync(identity, networkEnabled, token).ConfigureAwait(false))?.Path;
+
+    internal Task<AudioArtworkCache.Image?> FindImageAsync(AudioArtworkIdentity identity, bool networkEnabled, CancellationToken token) =>
         FindAsync(identity.Key, networkEnabled, null, async cancellation =>
         {
             string? resource = await ResolveResourceAsync(identity, cancellation).ConfigureAwait(false);
@@ -66,17 +69,21 @@ public sealed class OnlineAudioArtwork : IDisposable
             return (image, null);
         }, token);
 
-    public Task<string?> FindArtistAsync(AudioArtistIdentity artist, bool networkEnabled, CancellationToken token) =>
+    public async Task<string?> FindArtistAsync(AudioArtistIdentity artist, bool networkEnabled, CancellationToken token) =>
+        (await FindArtistImageAsync(artist, networkEnabled, token).ConfigureAwait(false))?.Path;
+
+    internal Task<AudioArtworkCache.Image?> FindArtistImageAsync(AudioArtistIdentity artist, bool networkEnabled, CancellationToken token) =>
         FindAsync(artist.Key, networkEnabled, artist.Matches, cancellation => ArtistArtworkLookup.ResolveAsync(
             artist, _musicBrainz, (uri, limit) => GetAsync(uri, limit, cancellation, allowRedirects: false)), token);
 
-    async Task<string?> FindAsync(string? key, bool networkEnabled, Func<ArtistArtworkSource, bool>? validateArtist,
+    async Task<AudioArtworkCache.Image?> FindAsync(string? key, bool networkEnabled, Func<ArtistArtworkSource, bool>? validateArtist,
         Func<CancellationToken, Task<(byte[]? Image, ArtistArtworkSource? Artist)>> resolve, CancellationToken token)
     {
         if (key == null)
             return null;
-        if (!networkEnabled)
-            return (await _cache.FindAsync(key, validateArtist, token).ConfigureAwait(false)).Path;
+        var cached = await _cache.FindImageAsync(key, validateArtist, token).ConfigureAwait(false);
+        if (cached.Found || !networkEnabled)
+            return cached.Artwork;
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(_timeout);
@@ -91,17 +98,24 @@ public sealed class OnlineAudioArtwork : IDisposable
         }
         try
         {
-            var cached = await _cache.FindAsync(key, validateArtist, requestToken).ConfigureAwait(false);
+            cached = await _cache.FindImageAsync(key, validateArtist, requestToken).ConfigureAwait(false);
             if (cached.Found)
-                return cached.Path;
+                return cached.Artwork;
             var (bytes, artist) = await resolve(requestToken).ConfigureAwait(false);
-            string? image = bytes == null ? null : await _cache.StoreImageAsync(
-                await AudioArtworkImage.NormalizeAsync(bytes, requestToken).ConfigureAwait(false), requestToken).ConfigureAwait(false);
-            if (image == null)
+            byte[]? png = bytes == null ? null : await AudioArtworkImage.NormalizeAsync(bytes, requestToken).ConfigureAwait(false);
+            if (png == null)
                 Log.Debug(validateArtist == null ? "Album artwork unavailable." : "Artist artwork unavailable or unverified.");
-            await _cache.RememberAsync(key, image, image == null ? TimeSpan.FromDays(1) : TimeSpan.FromDays(30),
-                image == null ? null : artist, requestToken).ConfigureAwait(false);
-            return image;
+            string? path = null;
+            try
+            {
+                path = await _cache.StoreEntryAsync(key, png, png == null ? TimeSpan.FromDays(1) : TimeSpan.FromDays(30),
+                    png == null ? null : artist, requestToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"Artwork cache write unavailable: {ex.GetType().Name}");
+            }
+            return png == null ? null : new AudioArtworkCache.Image(path, png);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
         {

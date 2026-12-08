@@ -25,6 +25,7 @@ public static class AppPaths
     public static string Components { get; } = Path.Combine(LocalRoot, "Component");
     public static string Logs { get; } = Path.Combine(LocalRoot, "Logs");
     public static string Temp { get; } = Path.Combine(LocalRoot, "Temp");
+    internal static string Artwork { get; } = Path.Combine(LocalRoot, "Artwork");
     public static string ComponentTemp { get; } = Path.Combine(Components, "staging");
 
     public static void EnsureLocalDirectories()
@@ -121,6 +122,7 @@ public static class AppPaths
             $"components-previous={Path.Combine(Components, "previous")}",
             $"components-staging={ComponentTemp}",
             $"temp={Temp}",
+            $"artwork={Artwork}",
             $"logs={Logs}",
             $"native-libraries={Startup}",
             $"libmpv-normal={Path.Combine(Startup, "libmpv-2.dll")}",

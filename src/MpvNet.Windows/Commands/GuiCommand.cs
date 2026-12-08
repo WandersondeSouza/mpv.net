@@ -120,12 +120,8 @@ public partial class GuiCommand
 
     void ShowTextWithEditor(string name, string text)
     {
-        string file = Path.Combine(AppPaths.Temp, name + ".txt");
-        lock (App.TempFiles)
-        {
-            App.TempFiles.Add(file);
-            File.WriteAllText(file, BR + text.Trim() + BR);
-        }
+        string file = Path.Combine(App.SessionTempFolder, name + ".txt");
+        File.WriteAllText(file, BR + text.Trim() + BR);
         ProcessHelp.ShellExecute(WinApiHelp.GetAppPathForExtension("txt"), "\"" + file + "\"");
     }
 

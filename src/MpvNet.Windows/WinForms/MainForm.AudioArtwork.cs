@@ -8,21 +8,30 @@ namespace MpvNet.Windows.WinForms;
 public partial class MainForm
 {
     readonly AudioArtworkCache _audioArtworkCache;
-    readonly Task _audioArtworkCacheCleanup;
     OnlineAudioArtwork? _onlineAudioArtwork;
     AudioArtworkRequest? _audioArtworkRequest;
     (CancellationTokenSource Cancellation, Task Work)? _audioArtworkOperation;
     readonly List<Task> _audioArtworkRetirements = [];
+    readonly List<(long Generation, string Path, Task Command)> _nativeArtworkFiles = [];
     string? _audioArtworkPath;
+    byte[]? _audioArtworkPng;
     bool _audioArtworkPlaybackReady;
     HashSet<string>? _artworkExplicitOptions;
 
-    void ResetAudioArtwork()
+    void ResetAudioArtwork(long generation)
     {
         _audioArtworkPlaybackReady = false;
         CancelAudioArtwork();
         _audioArtworkPath = null;
+        _audioArtworkPng = null;
         _audioArtworkRequest = null;
+        foreach (var artwork in _nativeArtworkFiles.Where(item => item.Generation < generation))
+            Task.Run(async () =>
+            {
+                await artwork.Command.ConfigureAwait(false);
+                DeleteNativeArtwork(artwork.Path);
+            });
+        _nativeArtworkFiles.RemoveAll(item => item.Generation < generation);
         Player.SetPropertyString("user-data/mpvnet/audio-artwork-source", "none");
     }
 
@@ -57,7 +66,8 @@ public partial class MainForm
         try
         {
             // Workers post UI updates without waiting for the window to process them.
-            Task.WhenAll(_audioArtworkRetirements.Append(_audioArtworkCacheCleanup)).GetAwaiter().GetResult();
+            Task.WhenAll(_audioArtworkRetirements).GetAwaiter().GetResult();
+            _audioArtworkCache.StopMaintenanceAsync(flush: App.AudioArtworkCacheEnabled).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -66,6 +76,7 @@ public partial class MainForm
         finally
         {
             _audioArtworkRetirements.Clear();
+            _nativeArtworkFiles.Clear(); // The session is removed after libmpv is released.
             _onlineAudioArtwork?.Dispose();
             _onlineAudioArtwork = null;
         }
@@ -79,6 +90,7 @@ public partial class MainForm
         {
             CancelAudioArtwork();
             _audioArtworkPath = null;
+            _audioArtworkPng = null;
             _audioArtworkRequest = null;
             return snapshot;
         }
@@ -109,7 +121,7 @@ public partial class MainForm
         if (_audioArtworkPath != null && StringComparer.OrdinalIgnoreCase.Equals(request.SelectedCoverPath, _audioArtworkPath))
         {
             _audioArtworkRequest = request;
-            return snapshot with { Metadata = metadata with { ThumbnailPath = _audioArtworkPath } };
+            return snapshot with { Metadata = metadata with { ThumbnailPng = _audioArtworkPng } };
         }
 
         if (request != _audioArtworkRequest)
@@ -117,6 +129,7 @@ public partial class MainForm
             CancelAudioArtwork();
             _audioArtworkRequest = request;
             _audioArtworkPath = null;
+            _audioArtworkPng = null;
             Player.SetPropertyString("user-data/mpvnet/audio-artwork-source", "none");
             _onlineAudioArtwork ??= new(_audioArtworkCache);
             var resolver = new AudioArtworkResolver(_audioArtworkCache, _onlineAudioArtwork);
@@ -124,10 +137,11 @@ public partial class MainForm
             CancellationToken token = cancellationSource.Token;
             Task work = Task.Run(async () =>
             {
+                string? stagedPath = null;
+                bool posted = false;
                 try
                 {
-                    await _audioArtworkCacheCleanup.WaitAsync(token).ConfigureAwait(false);
-                    AudioArtworkResult? result = await resolver.ResolveAsync(request, cancellation =>
+                    var result = await resolver.ResolveImageAsync(request, cancellation =>
                     {
                         cancellation.ThrowIfCancellationRequested();
                         if (generation != Interlocked.Read(ref _mediaTransportGeneration))
@@ -139,27 +153,79 @@ public partial class MainForm
                             return Task.FromResult<AlbumArtworkPixels?>(null);
                         return Task.FromResult(pixels);
                     }, token).ConfigureAwait(false);
+                    if (result == null)
+                        return;
+
+                    if (result.AddToPlayer && request.AllowAdd)
+                    {
+                        try { stagedPath = await StageNativeArtworkAsync(result, token).ConfigureAwait(false); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            Log.Debug($"Temporary playback artwork unavailable: {ex.GetType().Name}");
+                        }
+                    }
+
                     token.ThrowIfCancellationRequested();
                     BeginInvoke(() =>
                     {
-                        if (result == null || token.IsCancellationRequested || _closingInput || _managedResourcesDisposed ||
+                        if (token.IsCancellationRequested || _closingInput || _managedResourcesDisposed ||
                             generation != Interlocked.Read(ref _mediaTransportGeneration) || request != _audioArtworkRequest ||
                             Player.GetPropertyString("path") != request.Path || Player.GetPropertyString("vid") != request.VideoSelection ||
                             Player.GetPropertyString("audio-display") != request.AudioDisplay)
+                        {
+                            if (stagedPath != null && result.Source != "default")
+                                Task.Run(() => DeleteNativeArtwork(stagedPath));
                             return;
-                        _audioArtworkPath = result.Path;
+                        }
+                        _audioArtworkPath = stagedPath;
+                        _audioArtworkPng = result.Image.Png;
                         Player.SetPropertyString("user-data/mpvnet/audio-artwork-source", result.Source);
-                        if (result.AddToPlayer && request.AllowAdd)
-                            Player.AddAlbumArtwork(result.Path);
+                        if (stagedPath != null)
+                        {
+                            if (result.Source == "default")
+                                Player.AddAlbumArtwork(stagedPath);
+                            else
+                                _nativeArtworkFiles.Add((generation, stagedPath, Player.AddSessionAlbumArtwork(stagedPath)));
+                        }
                         UpdateMediaTransport(MediaTransportChange.Artwork);
                     });
+                    posted = true;
                 }
                 catch (OperationCanceledException) { }
                 catch (Exception ex) { Log.Debug($"Audio artwork unavailable: {ex.GetType().Name}"); }
+                finally
+                {
+                    if (!posted && stagedPath != null && Path.GetFileName(stagedPath) != "default.png")
+                        DeleteNativeArtwork(stagedPath);
+                }
             });
             _audioArtworkOperation = (cancellationSource, work);
         }
-        return _audioArtworkPath == null ? snapshot : snapshot with { Metadata = metadata with { ThumbnailPath = _audioArtworkPath } };
+        return _audioArtworkPng == null ? snapshot : snapshot with { Metadata = metadata with { ThumbnailPng = _audioArtworkPng } };
+    }
+
+    static async Task<string> StageNativeArtworkAsync(AudioArtworkResolver.Result artwork, CancellationToken token)
+    {
+        string directory = Path.Combine(App.SessionTempFolder, "PlaybackArtwork");
+        TemporaryFileCleanup.CheckLocalPath(directory);
+        Directory.CreateDirectory(directory);
+        string file = Path.Combine(directory, artwork.Source == "default" ? "default.png" : Guid.NewGuid().ToString("N") + ".png");
+        if (!File.Exists(file))
+            await AudioArtworkCache.WriteAtomicAsync(file, artwork.Image.Png, token).ConfigureAwait(false);
+        return file;
+    }
+
+    static void DeleteNativeArtwork(string path)
+    {
+        try
+        {
+            TemporaryFileCleanup.CheckLocalPath(path);
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"Temporary playback artwork cleanup unavailable: {ex.GetType().Name}");
+        }
     }
 
     string? ReadAudioArtworkTag(params string[] names)

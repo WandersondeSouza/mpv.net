@@ -249,11 +249,28 @@ public partial class MainPlayer
         // force-media-title only becomes visible when that entry is loaded.
         // Use a short file path: mpv includes the origin in EVERY playlist entry.
         // memory:// would repeat the entire M3U when selectors read the queue.
-        string playlist = PlaylistFile.WriteTempM3u(preparedItems);
-        cancellationToken.ThrowIfCancellationRequested();
-        CommandV("loadlist", playlist, append ? "append" : "replace");
+        LoadPreparedPlaylist(preparedItems, append ? "append" : "replace", cancellationToken);
 
         RememberPreparedPlaylist(expectedItems);
+    }
+
+    void LoadPreparedPlaylist(IEnumerable<PlaylistFileItem> items, string mode,
+        CancellationToken cancellationToken = default, string? index = null)
+    {
+        string playlist = PlaylistFile.WriteTempM3u(items);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (index == null)
+                CommandV("loadlist", playlist, mode);
+            else
+                CommandV("loadlist", playlist, mode, index);
+        }
+        finally
+        {
+            // libmpv parses the M3U before returning from the synchronous command.
+            PlaylistFile.DeleteTempM3u(playlist);
+        }
     }
 
     void ApplyPlaylistEntryOptions()
@@ -680,8 +697,7 @@ public partial class MainPlayer
 
         if (preparedPlayingPosition < 0)
         {
-            string playlist = PlaylistFile.WriteTempM3u(preparedItems);
-            CommandV("loadlist", playlist, "replace");
+            LoadPreparedPlaylist(preparedItems, "replace");
             return;
         }
 
@@ -692,10 +708,10 @@ public partial class MainPlayer
         CommandV("playlist-clear");
 
         if (beforePlaying.Count > 0)
-            CommandV("loadlist", PlaylistFile.WriteTempM3u(beforePlaying), "insert-at", "0");
+            LoadPreparedPlaylist(beforePlaying, "insert-at", index: "0");
 
         if (afterPlaying.Count > 0)
-            CommandV("loadlist", PlaylistFile.WriteTempM3u(afterPlaying), "append");
+            LoadPreparedPlaylist(afterPlaying, "append");
 
         SetPropertyString("file-local-options/force-media-title", playingItem.Title);
     }

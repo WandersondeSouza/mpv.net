@@ -104,6 +104,7 @@ public sealed class ApplicationPathTests
         Assert.Contains("frontend-input-conf=" + Path.Combine(selected, "input.conf"), report);
         Assert.Contains("explicit native file/cache overrides are applied by mpv", report);
         Assert.Contains("components-staging=" + AppPaths.ComponentTemp, report);
+        Assert.Contains("artwork=" + AppPaths.Artwork, report);
         Assert.False(Directory.Exists(selected));
     }
 

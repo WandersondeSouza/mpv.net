@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MpvNet.Windows.Services.MediaTransport;
 using Xunit;
 
 namespace MpvNet.Tests;
@@ -31,7 +32,7 @@ public sealed class AudioArtworkApplicationTests
         string data = Path.Combine(directory.Path, "data");
         string artworkDirectory = Path.Combine(data, "mpv.net", "Artwork");
         Directory.CreateDirectory(artworkDirectory);
-        string oldCacheFile = Path.Combine(artworkDirectory, "old.png");
+        string oldCacheFile = Path.Combine(artworkDirectory, AudioArtworkCache.Hash("old") + ".png");
         await File.WriteAllBytesAsync(oldCacheFile, [1], token);
         File.SetLastWriteTimeUtc(oldCacheFile, DateTime.UtcNow.AddDays(-31));
         string config = slowNetwork ? "# Old config without an artwork option\n" : "audio-artwork-online=no\n";
@@ -145,14 +146,13 @@ public sealed class AudioArtworkApplicationTests
                 string? artwork = (await Get("current-tracks/video/external-filename"))?.GetString();
                 Assert.NotNull(artwork);
                 Assert.True(File.Exists(artwork));
+                sessionDirectory = Directory.GetParent(Path.GetDirectoryName(artwork)!)!.FullName;
+                Assert.StartsWith(Path.Combine(data, "mpv.net", "Temp", "Session-"), sessionDirectory);
+                Assert.Equal("default.png", Path.GetFileName(artwork));
                 if (disableCache)
-                {
-                    sessionDirectory = Path.GetDirectoryName(artwork);
-                    Assert.StartsWith(Path.Combine(data, "mpv.net", "Temp", "Artwork-"), sessionDirectory);
                     Assert.Equal(oldCacheFile, Assert.Single(Directory.GetFiles(artworkDirectory)));
-                }
                 else
-                    Assert.StartsWith(artworkDirectory, artwork);
+                    Assert.Empty(Directory.GetFiles(artworkDirectory, "*.png"));
             }
             await Send("quit");
             await process.WaitForExitAsync(timeout.Token);

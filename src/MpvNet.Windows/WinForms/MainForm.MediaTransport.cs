@@ -156,7 +156,7 @@ public partial class MainForm
             _mediaTransportState = MediaTransportSnapshot.Disabled;
             _mediaTransportMetadata = null;
             _mediaTransportChapterCount = 0;
-            ResetAudioArtwork();
+            ResetAudioArtwork(generation);
         }
 
         bool loaded = _mediaTransportMediaLoaded;

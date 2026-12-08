@@ -16,9 +16,10 @@ public partial class MainForm
     {
         bool persistArtwork = App.AudioArtworkCacheEnabled;
         _audioArtworkCache = persistArtwork
-            ? new(Path.Combine(AppPaths.LocalRoot, "Artwork"))
-            : AudioArtworkCache.CreateSessionCache(AppPaths.Temp);
-        _audioArtworkCacheCleanup = persistArtwork ? Task.Run(_audioArtworkCache.CleanupAsync) : Task.CompletedTask;
+            ? new(AppPaths.Artwork)
+            : new(() => Path.Combine(App.SessionTempFolder, "Artwork"));
+        if (persistArtwork)
+            Task.Run(_audioArtworkCache.CleanupAsync);
         InitializeComponent();
 
         Text = AppInfo.Product;

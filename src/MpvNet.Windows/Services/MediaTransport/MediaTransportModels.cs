@@ -40,6 +40,8 @@ public sealed record MediaTransportMetadata(
     string? AlbumArtist = null,
     string? LocalMediaPath = null)
 {
+    internal byte[]? ThumbnailPng { get; init; }
+
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Untitled" : Title.Trim();
 }
 

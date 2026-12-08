@@ -23,6 +23,7 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="MpvNet.Tests" />
+		<InternalsVisibleTo Include="mpvnet" />
 	</ItemGroup>
 
 </Project>

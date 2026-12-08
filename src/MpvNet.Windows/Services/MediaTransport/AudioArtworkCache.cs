@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -6,77 +7,84 @@ using System.Threading.Tasks;
 
 namespace MpvNet.Windows.Services.MediaTransport;
 
-public sealed class AudioArtworkCache(string directory)
+public sealed class AudioArtworkCache
 {
     public const long MaxCacheBytes = 256L * 1024 * 1024;
     public const int MaxFiles = 3072;
     const int MaxEntryBytes = 16 * 1024;
-    static readonly SemaphoreSlim Gate = new(1);
-    bool SessionOnly { get; init; }
-    public string DirectoryPath { get; } = Path.GetFullPath(directory);
+    const string LockName = ".cache-lock";
+    readonly Lazy<string> _directory;
+    readonly object _maintenanceLock = new();
+    readonly CancellationTokenSource _maintenanceStop = new();
+    Task? _maintenance;
+    bool _maintenanceRequested;
+    bool _maintenanceStopped;
+
+    public AudioArtworkCache(string directory)
+    {
+        string path = Path.GetFullPath(directory);
+        _directory = new(path);
+    }
+
+    internal AudioArtworkCache(Func<string> directory) => _directory = new(directory);
+
+    public string DirectoryPath => _directory.Value;
     public static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     public sealed record Entry(string? ImageHash, DateTimeOffset Expires, ArtistArtworkSource? Artist = null);
+    internal sealed record Image(string? Path, byte[] Png);
 
-    internal static AudioArtworkCache CreateSessionCache(string tempRoot) =>
-        new(Path.Combine(tempRoot, "Artwork-" + Guid.NewGuid().ToString("N"))) { SessionOnly = true };
+    public async Task<(bool Found, string? Path)> FindAsync(string key, CancellationToken token)
+    {
+        var result = await FindImageAsync(key, null, token).ConfigureAwait(false);
+        return (result.Found, result.Artwork?.Path);
+    }
 
-    public Task<(bool Found, string? Path)> FindAsync(string key, CancellationToken token) =>
-        FindAsync(key, null, token);
-
-    internal async Task<(bool Found, string? Path)> FindAsync(string key,
+    internal async Task<(bool Found, Image? Artwork)> FindImageAsync(string key,
         Func<ArtistArtworkSource, bool>? validateArtist, CancellationToken token)
     {
-        await Gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            CheckDirectory();
-            string entryPath = Path.Combine(DirectoryPath, Hash(key) + ".json");
+            token.ThrowIfCancellationRequested();
+            // Resolving a session cache for reading must not create a session.
+            if (!_directory.IsValueCreated)
+                return default;
+
+            using var lease = await LockAsync(create: false, token).ConfigureAwait(false);
+            if (lease == null)
+                return default;
+
+            string entryPath = EntryPath(key);
             if (!MediaTransportThumbnailLoader.IsAvailableLocalFile(entryPath))
-                return (false, null);
-            using var stream = new FileStream(entryPath, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
-            long length = stream.Length;
-            if (length is 0 or > MaxEntryBytes)
-                return (false, null);
-            byte[] data = new byte[length];
-            await stream.ReadExactlyAsync(data, token).ConfigureAwait(false);
-            Entry? entry = JsonSerializer.Deserialize<Entry>(data);
+                return default;
+            Entry? entry = ReadEntry(entryPath);
             if (entry == null || entry.Expires <= DateTimeOffset.UtcNow)
-                return (false, null);
+                return default;
             if (entry.ImageHash == null)
                 return (true, null);
-            if (entry.ImageHash.Length != 64 || !entry.ImageHash.All(char.IsAsciiHexDigit))
-                return (false, null);
-            if (validateArtist != null && (entry.Artist == null || !validateArtist(entry.Artist)))
-                return (false, null);
+            if (!TemporaryFileCleanup.IsArtworkHash(entry.ImageHash) ||
+                (validateArtist != null && (entry.Artist == null || !validateArtist(entry.Artist))))
+                return default;
+
             string path = Path.Combine(DirectoryPath, entry.ImageHash + ".png");
-            if (await AudioArtworkImage.ReadLocalAsync(path, token, entry.ImageHash).ConfigureAwait(false) == null)
-                return (false, null);
-            return (true, path);
+            byte[]? png = await AudioArtworkImage.ReadLocalAsync(path, token, entry.ImageHash).ConfigureAwait(false);
+            if (png != null)
+                return (true, new Image(path, png));
+            ScheduleCleanup();
+            TryDelete(new FileInfo(entryPath));
+            return default;
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return (false, null);
+            Log.Debug($"Artwork cache read unavailable: {ex.GetType().Name}");
+            return default;
         }
-        finally { Gate.Release(); }
     }
 
     public async Task<string> StoreImageAsync(byte[] png, CancellationToken token)
     {
-        if (png.Length is 0 or > AudioArtworkImage.MaxBytes)
-            throw new InvalidDataException("Artwork exceeds the cache limit.");
-        await Gate.WaitAsync(token).ConfigureAwait(false);
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            EnsureDirectory();
-            string path = Path.Combine(DirectoryPath, Convert.ToHexString(SHA256.HashData(png)) + ".png");
-            await WriteAtomicAsync(path, png, token).ConfigureAwait(false);
-            Cleanup(path);
-            return path;
-        }
-        finally { Gate.Release(); }
+        using var lease = await LockAsync(create: true, token).ConfigureAwait(false);
+        return await StoreBlobAsync(png, token).ConfigureAwait(false);
     }
 
     public Task RememberAsync(string key, string? image, TimeSpan validity, CancellationToken token) =>
@@ -85,123 +93,262 @@ public sealed class AudioArtworkCache(string directory)
     internal async Task RememberAsync(string key, string? image, TimeSpan validity, ArtistArtworkSource? artist,
         CancellationToken token)
     {
-        await Gate.WaitAsync(token).ConfigureAwait(false);
-        try
+        using var lease = await LockAsync(create: true, token).ConfigureAwait(false);
+        await WriteEntryAsync(key, image, validity, artist, token).ConfigureAwait(false);
+    }
+
+    internal async Task<string?> StoreEntryAsync(string key, byte[]? png, TimeSpan validity,
+        ArtistArtworkSource? artist, CancellationToken token)
+    {
+        using var lease = await LockAsync(create: true, token).ConfigureAwait(false);
+        string? path = png == null ? null : await StoreBlobAsync(png, token).ConfigureAwait(false);
+        await WriteEntryAsync(key, path, validity, artist, token).ConfigureAwait(false);
+        return path;
+    }
+
+    async Task<string> StoreBlobAsync(byte[] png, CancellationToken token)
+    {
+        if (png.Length is 0 or > AudioArtworkImage.MaxBytes)
+            throw new InvalidDataException("Artwork exceeds the cache limit.");
+
+        string path = Path.Combine(DirectoryPath, Convert.ToHexString(SHA256.HashData(png)) + ".png");
+        if (MediaTransportThumbnailLoader.IsAvailableLocalFile(path))
+        {
+            using var stream = File.OpenRead(path);
+            if (stream.Length == png.Length &&
+                Convert.ToHexString(await SHA256.HashDataAsync(stream, token).ConfigureAwait(false)) ==
+                Path.GetFileNameWithoutExtension(path))
+                return path;
+        }
+
+        await WriteAtomicAsync(path, png, token).ConfigureAwait(false);
+        ScheduleCleanup();
+        return path;
+    }
+
+    string EntryPath(string key) => Path.Combine(DirectoryPath, Hash(key) + ".json");
+
+    async Task WriteEntryAsync(string key, string? image, TimeSpan validity, ArtistArtworkSource? artist, CancellationToken token)
+    {
+        var entry = new Entry(image == null ? null : Path.GetFileNameWithoutExtension(image), DateTimeOffset.UtcNow + validity, artist);
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(entry);
+        if (data.Length > MaxEntryBytes)
+            throw new InvalidDataException("Artwork metadata exceeds the cache limit.");
+        await WriteAtomicAsync(EntryPath(key), data, token).ConfigureAwait(false);
+        ScheduleCleanup();
+    }
+
+    static Entry? ReadEntry(string path)
+    {
+        using var stream = File.OpenRead(path);
+        if (stream.Length is 0 or > MaxEntryBytes)
+            return null;
+        try { return JsonSerializer.Deserialize<Entry>(stream); }
+        catch (JsonException) { return null; }
+    }
+
+    async Task<FileStream?> LockAsync(bool create, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        TemporaryFileCleanup.CheckLocalPath(DirectoryPath, fixedDriveOnly: true);
+        if (create)
+            Directory.CreateDirectory(DirectoryPath);
+        else if (!Directory.Exists(DirectoryPath))
+            return null;
+
+        string path = Path.Combine(DirectoryPath, LockName);
+        TemporaryFileCleanup.CheckLocalPath(path);
+        for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
-            EnsureDirectory();
-            var entry = new Entry(image == null ? null : Path.GetFileNameWithoutExtension(image), DateTimeOffset.UtcNow + validity, artist);
-            string path = Path.Combine(DirectoryPath, Hash(key) + ".json");
-            byte[] data = JsonSerializer.SerializeToUtf8Bytes(entry);
-            if (data.Length > MaxEntryBytes)
-                throw new InvalidDataException("Artwork metadata exceeds the cache limit.");
-            await WriteAtomicAsync(path, data, token).ConfigureAwait(false);
-            Cleanup(image, path);
-        }
-        finally { Gate.Release(); }
-    }
-
-    void EnsureDirectory()
-    {
-        CheckDirectory();
-        Directory.CreateDirectory(DirectoryPath);
-    }
-
-    void CheckDirectory()
-    {
-        // Check existing parents before creating anything. Artwork must never
-        // turn a cache write into a network or placeholder hydration operation.
-        string root = Path.GetPathRoot(DirectoryPath)!;
-        if (new DriveInfo(root).DriveType != DriveType.Fixed)
-            throw new IOException("Artwork cache must be on a fixed drive.");
-        string current = root;
-        foreach (string part in DirectoryPath[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Combine(current, part);
-            FileAttributes attributes;
-            try { attributes = File.GetAttributes(current); }
-            catch (FileNotFoundException) { break; }
-            catch (DirectoryNotFoundException) { break; }
-            if ((attributes & (FileAttributes.Offline | FileAttributes.ReparsePoint)) != 0)
-                throw new IOException("Artwork cache must be a local directory.");
+            try { return File.Open(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException ex) when (attempt < 20 && (ex.HResult & 0xFFFF) is 32 or 33)
+            {
+                await Task.Delay(25, token).ConfigureAwait(false);
+            }
         }
     }
 
-    static async Task WriteAtomicAsync(string path, byte[] bytes, CancellationToken token)
+    internal static async Task WriteAtomicAsync(string path, byte[] bytes, CancellationToken token)
     {
+        TemporaryFileCleanup.CheckLocalPath(path);
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            await File.WriteAllBytesAsync(temp, bytes, token).ConfigureAwait(false);
+            await using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 4096, FileOptions.Asynchronous))
+                await file.WriteAsync(bytes, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             File.Move(temp, path, true);
         }
-        finally { File.Delete(temp); }
+        finally
+        {
+            TryDelete(new FileInfo(temp));
+        }
+    }
+
+    void ScheduleCleanup()
+    {
+        lock (_maintenanceLock)
+        {
+            if (_maintenanceStopped)
+                return;
+            _maintenanceRequested = true;
+            _maintenance ??= Task.Run(RunMaintenanceAsync);
+        }
+    }
+
+    async Task RunMaintenanceAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), _maintenanceStop.Token).ConfigureAwait(false);
+                lock (_maintenanceLock)
+                    _maintenanceRequested = false;
+                await CleanupAsync().ConfigureAwait(false);
+                lock (_maintenanceLock)
+                {
+                    if (_maintenanceRequested)
+                        continue;
+                    _maintenance = null;
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_maintenanceStop.IsCancellationRequested) { }
+    }
+
+    internal async Task StopMaintenanceAsync(bool flush)
+    {
+        Task? work;
+        bool pending;
+        lock (_maintenanceLock)
+        {
+            if (_maintenanceStopped)
+                return;
+            _maintenanceStopped = true;
+            work = _maintenance;
+            pending = _maintenanceRequested;
+        }
+        await _maintenanceStop.CancelAsync().ConfigureAwait(false);
+        if (work != null)
+            await work.ConfigureAwait(false);
+        if (flush && pending)
+            await Task.Run(CleanupAsync).ConfigureAwait(false);
+        _maintenanceStop.Dispose();
     }
 
     public async Task CleanupAsync()
     {
-        await Gate.WaitAsync().ConfigureAwait(false);
+        var elapsed = Stopwatch.StartNew();
         try
         {
-            CheckDirectory();
-            if (Directory.Exists(DirectoryPath))
-                Cleanup(null);
+            using var lease = await LockAsync(create: false, CancellationToken.None).ConfigureAwait(false);
+            if (lease == null)
+                return;
+            var result = Cleanup(DateTimeOffset.UtcNow);
+            Log.Debug($"Artwork cleanup: files={result.Removed}, bytes={result.RemovedBytes}, remainingFiles={result.Files}, " +
+                $"remainingBytes={result.Bytes}, elapsedMs={elapsed.ElapsedMilliseconds}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Debug($"Artwork cache cleanup unavailable: {ex.GetType().Name}");
         }
-        finally { Gate.Release(); }
     }
 
-    internal void RemoveSessionFiles()
+    (int Removed, long RemovedBytes, int Files, long Bytes) Cleanup(DateTimeOffset now)
     {
-        if (!SessionOnly)
-            return;
+        FileInfo[] files = new DirectoryInfo(DirectoryPath).GetFiles()
+            .Where(file => TemporaryFileCleanup.IsArtworkCacheFile(file.Name) &&
+                (file.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Offline)) == 0)
+            .ToArray();
+        var images = files.Where(file => file.Extension == ".png")
+            .ToDictionary(file => Path.GetFileNameWithoutExtension(file.Name), StringComparer.OrdinalIgnoreCase);
+        var entries = new List<(FileInfo File, string? Hash)>();
+        Dictionary<string, int> references = new(StringComparer.OrdinalIgnoreCase);
+        int remaining = files.Length;
+        long bytes = files.Sum(file => file.Length);
+        int removed = 0;
+        long removedBytes = 0;
+        bool allEntriesReadable = true;
 
-        Gate.Wait();
+        bool Delete(FileInfo file)
+        {
+            long length = file.Length;
+            if (!TryDelete(file))
+                return false;
+            remaining--;
+            bytes -= length;
+            removed++;
+            removedBytes += length;
+            return true;
+        }
+
+        foreach (FileInfo file in files)
+        {
+            if (file.Extension == ".tmp")
+            {
+                // All writers hold the same lease. A partial here was abandoned.
+                Delete(file);
+                continue;
+            }
+            if (file.Extension != ".json")
+                continue;
+
+            try
+            {
+                Entry? entry = ReadEntry(file.FullName);
+                string? hash = entry?.ImageHash;
+                if (entry == null || entry.Expires <= now || (entry.Artist != null && !entry.Artist.IsVerified) ||
+                    (hash != null && (!TemporaryFileCleanup.IsArtworkHash(hash) || !images.TryGetValue(hash, out FileInfo? png) ||
+                        png.Length is <= 0 or > AudioArtworkImage.MaxBytes)))
+                {
+                    allEntriesReadable &= Delete(file);
+                    continue;
+                }
+
+                entries.Add((file, hash));
+                if (hash != null)
+                    references[hash] = references.GetValueOrDefault(hash) + 1;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A locked entry could still reference any image.
+                allEntriesReadable = false;
+                Log.Debug($"Artwork entry unavailable for cleanup: {ex.GetType().Name}");
+            }
+        }
+
+        if (allEntriesReadable)
+        {
+            foreach (var image in images)
+                if (!references.ContainsKey(image.Key))
+                    Delete(image.Value);
+
+            foreach (var entry in entries.OrderBy(entry => entry.File.LastWriteTimeUtc))
+            {
+                if (remaining <= MaxFiles && bytes <= MaxCacheBytes)
+                    break;
+                if (Delete(entry.File) && entry.Hash is { } hash && --references[hash] == 0)
+                    Delete(images[hash]);
+            }
+        }
+        return (removed, removedBytes, remaining, bytes);
+    }
+
+    static bool TryDelete(FileInfo file)
+    {
         try
         {
-            CheckDirectory();
-            if (Directory.Exists(DirectoryPath))
-                Directory.Delete(DirectoryPath, recursive: true);
+            file.Delete();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Debug($"Temporary artwork cleanup unavailable: {ex.GetType().Name}");
-        }
-        finally { Gate.Release(); }
-    }
-
-    void Cleanup(string? preserve, string? entry = null)
-    {
-        bool Keep(FileInfo file) => StringComparer.OrdinalIgnoreCase.Equals(file.FullName, preserve) ||
-            StringComparer.OrdinalIgnoreCase.Equals(file.FullName, entry);
-
-        FileInfo[] files = new DirectoryInfo(DirectoryPath).GetFiles()
-            .Where(file => file.Extension is ".png" or ".json" or ".tmp")
-            .Where(file => (file.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Offline)) == 0)
-            .OrderByDescending(Keep)
-            .ThenByDescending(file => file.LastWriteTimeUtc).ToArray();
-        long bytes = 0;
-        int count = 0;
-        DateTime cutoff = DateTime.UtcNow.AddDays(-30);
-        foreach (FileInfo file in files)
-        {
-            try
-            {
-                long size = file.Length;
-                if (Keep(file) || (bytes + size <= MaxCacheBytes && count < MaxFiles && file.LastWriteTimeUtc >= cutoff))
-                {
-                    bytes += size;
-                    count++;
-                }
-                else
-                    file.Delete();
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            Log.Debug($"Artwork file unavailable for cleanup: {ex.GetType().Name}");
+            return false;
         }
     }
 }

@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 
 using static MpvNet.Native.LibMpv;
 
@@ -8,21 +11,48 @@ public sealed record AlbumArtworkPixels(int Width, int Height, byte[] Bgra);
 
 public partial class MpvClient
 {
-    public void AddAlbumArtwork(string path)
+    readonly ConcurrentDictionary<ulong, TaskCompletionSource> _artworkCommands = new();
+    long _nextArtworkCommand = 0x4152540000000000;
+
+    public void AddAlbumArtwork(string path) => QueueAlbumArtwork(path, 0);
+
+    internal Task AddSessionAlbumArtwork(string path)
+    {
+        ulong id = (ulong)Interlocked.Increment(ref _nextArtworkCommand);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _artworkCommands[id] = completion;
+        if (!QueueAlbumArtwork(path, id))
+            CompleteArtworkCommand(id);
+        return completion.Task;
+    }
+
+    void CompleteArtworkCommand(ulong id)
+    {
+        if (_artworkCommands.TryRemove(id, out var completion))
+            completion.TrySetResult();
+    }
+
+    internal void CompleteArtworkCommands()
+    {
+        foreach (ulong id in _artworkCommands.Keys)
+            CompleteArtworkCommand(id);
+    }
+
+    bool QueueAlbumArtwork(string path, ulong id)
     {
         if (!TryEnterNativeOperation(out IDisposable? operation))
-            return;
+            return false;
         using (operation)
         {
             if (Handle == 0)
-                return;
+                return false;
             // video-add/select changes vid. Back it up as a file-local option
             // first, so selecting artwork cannot affect the next media item.
             if (mpv_set_property_string(Handle, "file-local-options/vid", "auto") < 0)
-                return;
+                return false;
             using UnmanagedStringArray command = new(["video-add", path, "select", "MPV.NET artwork", "", "yes"]);
             // Decoding a downloaded image must not block the WinForms thread.
-            mpv_command_async(Handle, 0, command.Pointer);
+            return mpv_command_async(Handle, id, command.Pointer) >= 0;
         }
     }
 

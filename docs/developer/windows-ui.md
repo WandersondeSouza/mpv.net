@@ -285,8 +285,8 @@ do libmpv, copiando os pixels antes de liberar o resultado nativo. Isso evita
 um segundo parser de tags ou dependência adicional e funciona para a imagem
 efetivamente selecionada, inclusive em formatos sem miniatura Windows.
 `AudioArtworkImage` valida até 4 MiB e 4096 pixels por dimensão, decodifica os
-pixels e normaliza em PNG sem metadados. O caminho do cache próprio é publicado
-em `ThumbnailPath`; o SMTC abre uma cópia em memória independente.
+pixels e normaliza em PNG sem metadados. O SMTC recebe o PNG validado em memória,
+evitando uma cópia em disco para capas locais.
 
 Uma capa online, foto do artista ou o ícone de fallback é acrescentado como `albumart` por
 `video-add` assíncrono, sem trocar `wid`, OSC ou reiniciar áudio. O fallback
@@ -339,16 +339,25 @@ a autoria e sinais consistentes de domínio público ou CC0. O cliente usa
 somente endpoints HTTPS oficiais, recusa redirecionamentos nessa sequência e
 verifica se a imagem ou miniatura pertence ao arquivo confirmado.
 
-`AudioArtworkCache` mantém imagens e metadados em `AppPaths.LocalRoot/Artwork`,
-com hashes, gravação atômica e chaves distintas por entidade. A entrada da foto
+`AudioArtworkCache` mantém imagens baixadas e metadados em `AppPaths.Artwork`,
+com hashes, gravação atômica, coordenação entre processos por pasta e chaves
+distintas por entidade. Uma leitura válida do cache passa antes da fila HTTP.
+A entrada da foto
 guarda os IDs MusicBrainz/Wikidata, a autoria, a licença, a página e a data da
 verificação. A leitura confere os metadados e o hash antes de aceitar a foto
 offline. A validade é de 30 dias para sucesso, um dia para ausência e cinco
-minutos para falha transitória. A limpeza dedicada roda em segundo plano na
-inicialização e nas gravações, com retenção de 30 dias e limites de 256 MiB e
-3.072 arquivos. Com `audio-artwork-cache=no`, a instância usa uma pasta
-exclusiva em `AppPaths.Temp` e a remove depois de encerrar a reprodução e o
-transporte de mídia. Ao trocar de faixa, o trabalho anterior é cancelado e sua
+minutos para falha transitória. O expurgo agrupa as gravações em segundo plano
+e executa uma rodada persistente pendente no fechamento normal. Remove entradas
+vencidas, inválidas e arquivos parciais, e mantém cada PNG
+compartilhado enquanto houver referência válida. Quando o cache passa de
+256 MiB ou 3.072 arquivos gerenciados, a manutenção remove as entradas válidas
+mais antigas até atingir o orçamento. Arquivos bloqueados contam para esse total.
+Com `audio-artwork-cache=no`, os mesmos prazos e limites valem dentro da sessão.
+
+Imagens acrescentadas com `video-add` usam uma cópia da sessão. Ao trocar de
+mídia, o frontend remove a cópia anterior após a resposta do comando nativo.
+O arquivo do ícone padrão é compartilhado dentro da sessão. Ao trocar de faixa,
+o trabalho anterior é cancelado e sua
 fonte de cancelamento é descartada quando a tarefa termina. Ao fechar a janela,
 as tarefas de capa terminam antes do descarte do cliente HTTP e da remoção do
 cache temporário. Verificações de geração, caminho e seleção descartam

@@ -174,8 +174,9 @@ public sealed class NativePlaylistTitleTests : IDisposable
         // EVERY entry. Reading the full native playlist (as F8 does) then copies
         // an amount of text proportional to the square of the entry count.
         Assert.InRange(origin.Length, 1, 1024);
-        Assert.True(File.Exists(origin));
-        Assert.Contains(origin, Global.App.TempFiles);
+        Assert.False(File.Exists(origin));
+        Assert.DoesNotContain(origin, Global.App.TempFiles);
+        Assert.True(File.Exists(playlist));
         Assert.Equal(origin, player.GetPropertyString($"playlist/{count - 1}/playlist-path"));
         AssertTitles(player, expected);
         Assert.Equal(first, player.GetPropertyString("path"));

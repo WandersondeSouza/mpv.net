@@ -110,9 +110,10 @@ antes da reprodução de seus itens. `loadfile` com `force-media-title` não
 preenche antecipadamente o campo `playlist/N/title` de entradas pendentes.
 Arquivos locais comuns abertos por `LoadFiles` também usam esse transporte;
 ISO, legendas e entradas especiais preservam seus caminhos próprios.
-O arquivo usa `PlaylistFile.WriteTempM3u` e entra na limpeza de temporários
-do aplicativo no encerramento. A gravação termina antes de `loadlist`; uma
-falha nessa etapa não substitui a fila nativa. Não usar `memory://` para esse transporte:
+O arquivo usa `PlaylistFile.WriteTempM3u` na pasta da sessão. A gravação termina
+antes de `loadlist`. O frontend remove a cópia após o retorno síncrono do
+comando e tenta novamente no fechamento se o arquivo estiver bloqueado.
+Uma falha de gravação preserva a fila nativa. Mantenha o arquivo curto como origem:
 o mpv publica a origem em `playlist/N/playlist-path` de cada entrada. Uma origem
 com o texto completo da M3U faz a consulta nativa da fila pelo seletor F8 copiar
 um volume de texto que cresce aproximadamente com o quadrado do número de itens.

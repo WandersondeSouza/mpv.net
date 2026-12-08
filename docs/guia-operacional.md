@@ -193,10 +193,17 @@ mpvnet.exe --diagnose-components
 
 As duas chamadas com `--diagnose-paths` não criam diretórios nem iniciam downloads.
 `--diagnose-components` também não baixa componentes e faz sondagens de versão. Confira a
-origem da configuração e as raízes de cache, componentes, temporários, logs,
+origem da configuração e as raízes de cache, capas, componentes, temporários, logs,
 DLLs e recursos. A matriz de portátil/instalado/Store está em
 [Configuração técnica](developer/configuration.md). Em Store, arquivos graváveis
 pertencem à raiz privada de dados, não ao diretório instalado em WindowsApps.
+
+Ao validar o expurgo, use `MPVNET_LOCAL_APPDATA` com uma raiz de teste. Conte
+arquivos e bytes em `Temp`, `Artwork` e `Cache` durante a reprodução e depois
+do fechamento. Confira uma segunda instância simultânea e a abertura após
+encerramento forçado. O prazo das sessões abandonadas e a retenção das capas
+estão em [Limpeza de estado descartável](developer/configuration.md#limpeza-de-estado-descartável)
+e [Controles de mídia do Windows](developer/windows-ui.md#controles-de-mídia-do-windows).
 
 ## Contribuir
 

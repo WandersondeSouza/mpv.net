@@ -21,12 +21,18 @@ public static class MediaTransportThumbnailLoader
         using var png = new MemoryStream();
         bitmap.Save(png, System.Drawing.Imaging.ImageFormat.Png);
 
+        return await CopyPngAsync(png.ToArray(), token).ConfigureAwait(false);
+    }
+
+    static async Task<IRandomAccessStream> CopyPngAsync(byte[] png, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         var stream = new InMemoryRandomAccessStream();
         try
         {
             using (var writer = new DataWriter(stream))
             {
-                writer.WriteBytes(png.ToArray());
+                writer.WriteBytes(png);
                 await writer.StoreAsync().AsTask(token).ConfigureAwait(false);
                 writer.DetachStream();
             }
@@ -42,6 +48,9 @@ public static class MediaTransportThumbnailLoader
 
     public static async Task<IRandomAccessStream?> LoadAsync(MediaTransportMetadata metadata, CancellationToken token)
     {
+        if (metadata.ThumbnailPng is { } png)
+            return await CopyPngAsync(png, token).ConfigureAwait(false);
+
         string? path = MediaTransportMetadataBuilder.GetLocalMediaPath(metadata.ThumbnailPath ?? metadata.LocalMediaPath);
         if (path == null)
             return null;

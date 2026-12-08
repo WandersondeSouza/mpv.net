@@ -80,6 +80,7 @@ public partial class MainPlayer
         }
         finally
         {
+            CompleteArtworkCommands();
             ResetNetworkCacheSession();
             lock (_playerTasksLock)
                 _playerTasks.Clear();

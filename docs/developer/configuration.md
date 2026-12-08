@@ -70,11 +70,12 @@ Cache e logs:
 
 | Pasta | Função |
 | --- | --- |
-| `AppPaths.Cache` | Cache temporário do mpv para demuxer, ICC e shaders; o cache de rede em disco é usado durante a reprodução e removido ao fechar a mídia. |
+| `AppPaths.Cache` | Cache nativo do mpv para demuxer, ICC e shaders. A libmpv controla a remoção do cache de rede em disco conforme as opções nativas. |
 | `AppPaths.Components\current` | Geração válida atual dos componentes auxiliares baixados e seus manifestos. |
 | `AppPaths.Components\staging` | Gerações temporárias e downloads parciais. As gerações são descartadas ao concluir, falhar ou cancelar. Parciais válidos podem permanecer para retomada. |
 | `AppPaths.Components` | Local legado: continua sendo lido como fallback até uma atualização válida migrar os arquivos para `current`. |
-| `AppPaths.Temp` | Arquivos temporários criados pelo frontend, como playlists normalizadas. |
+| `AppPaths.Temp` | Pastas de sessão do frontend, com playlists intermediárias, relatórios e imagens temporárias. |
+| `AppPaths.Artwork` | Cache persistente de capas baixadas e fotos verificadas. |
 | `AppPaths.Logs` | Erros e logs detalhados somente quando o build é gerado com `EnableFileLogging=true`. |
 
 Esses diretórios são centralizados em `AppPaths` e criados no início da
@@ -445,8 +446,7 @@ na configuração nativa; o frontend não o substitui por uma nova leitura tardi
 ## Fluxo de configuração
 
 1. `Player.ConfigFolder` usa a seleção central de `AppPaths`: CLI explícita, `MPVNET_HOME`, `portable_config` sem MSIX e pasta local padrão.
-2. A limpeza tenta remover arquivos e diretórios vazios cuja última alteração
-   ocorreu há mais de três dias em `AppPaths.Cache` e `AppPaths.Temp`.
+2. O expurgo de temporários do frontend é agendado em segundo plano.
 3. O cache do mpv é direcionado para `AppPaths.Cache`.
 4. O aplicativo lê os arquivos de configuração. `mpv.conf`, `mpvnet.conf` e `input.conf` recebem tratamento específico.
 5. `settings.xml`, `theme.conf` e `global-input.conf` completam as preferências do frontend.
@@ -470,17 +470,21 @@ Registre a validação do ZIP portátil junto ao artefato e à versão testada. 
 
 ### Limpeza de estado descartável
 
-O descarte da aplicação remove os arquivos temporários registrados na sessão
-depois que o player termina suas tarefas e libera o libmpv. Isso inclui as
-playlists `.m3u8` geradas pelo frontend e os relatórios de texto abertos no editor.
+A primeira gravação temporária abre uma subpasta `Session-<GUID>` em
+`AppPaths.Temp`. Um arquivo de controle aberto com acesso exclusivo identifica
+a instância ativa. As playlists intermediárias são apagadas após o retorno de
+`loadlist`. O fechamento tenta remover os relatórios e outros arquivos
+restantes depois que o player libera a libmpv.
 
-Na inicialização, o aplicativo tenta remover arquivos e diretórios vazios cuja
-última alteração ocorreu há mais de três dias em `AppPaths.Cache` e
-`AppPaths.Temp`.
-
-Essa limpeza não altera arquivos de configuração nem deve bloquear a abertura do
-player. Falhas são registradas como erros. Logs detalhados dependem de um build
-com registro em arquivo habilitado.
+Ao iniciar, o frontend tenta recuperar sessões com mais de três dias quando
+consegue abrir o controle com exclusividade. A migração remove playlists GUID
+antigas e seus arquivos de escrita parcial reconhecidos na raiz de `Temp`.
+Pastas antigas de capas sem controle de sessão só entram no expurgo quando
+contêm exclusivamente arquivos reconhecidos e nenhuma outra instância está
+em execução. A limpeza pula itens offline, pontos de redirecionamento e arquivos
+bloqueados. O cache nativo, incluindo ICC, shaders e pastas explícitas do mpv,
+segue a política da libmpv. O diagnóstico de manutenção registra contagens,
+bytes e duração, com tipos de exceção para falhas de acesso.
 
 ### Migrações automáticas
 

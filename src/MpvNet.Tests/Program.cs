@@ -393,7 +393,7 @@ bool runtimeComponentsPathConfigured =
     processPathEntries.Count(path => string.Equals(path, normalizedExecutionFolder, StringComparison.OrdinalIgnoreCase)) == 1;
 Environment.SetEnvironmentVariable("PATH", originalProcessPath);
 
-DateTime fixedCleanupDate = new(2026, 6, 2, 12, 0, 0);
+DateTime fixedCleanupDate = new(2026, 6, 2, 12, 0, 0, DateTimeKind.Utc);
 string tempCleanupDir = Path.Combine(Path.GetTempPath(), "mpvnet-cleanup-tests-" + Guid.NewGuid().ToString("N"));
 string cleanupCacheDir = Path.Combine(tempCleanupDir, "Cache");
 string cleanupTempDir = Path.Combine(tempCleanupDir, "Temp");
@@ -401,25 +401,25 @@ Directory.CreateDirectory(cleanupCacheDir);
 Directory.CreateDirectory(cleanupTempDir);
 string oldCacheFile = Path.Combine(cleanupCacheDir, "old-cache.bin");
 string recentCacheFile = Path.Combine(cleanupCacheDir, "recent-cache.bin");
-string oldTempFile = Path.Combine(cleanupTempDir, "old-temp.m3u8");
-string recentTempFile = Path.Combine(cleanupTempDir, "recent-temp.m3u8");
+string oldTempFile = Path.Combine(cleanupTempDir, Guid.NewGuid() + ".m3u8");
+string recentTempFile = Path.Combine(cleanupTempDir, Guid.NewGuid() + ".m3u8");
 string oldEmptyDir = Path.Combine(cleanupCacheDir, "old-empty");
 Directory.CreateDirectory(oldEmptyDir);
 File.WriteAllText(oldCacheFile, "old");
 File.WriteAllText(recentCacheFile, "recent");
 File.WriteAllText(oldTempFile, "old");
 File.WriteAllText(recentTempFile, "recent");
-File.SetLastWriteTime(oldCacheFile, fixedCleanupDate.AddDays(-4));
-File.SetLastWriteTime(oldTempFile, fixedCleanupDate.AddDays(-4));
-File.SetLastWriteTime(recentCacheFile, fixedCleanupDate.AddDays(-1));
-File.SetLastWriteTime(recentTempFile, fixedCleanupDate.AddDays(-1));
-Directory.SetLastWriteTime(oldEmptyDir, fixedCleanupDate.AddDays(-4));
-TemporaryFileCleanup.Cleanup(fixedCleanupDate, cleanupCacheDir, cleanupTempDir);
+File.SetLastWriteTimeUtc(oldCacheFile, fixedCleanupDate.AddDays(-4));
+File.SetLastWriteTimeUtc(oldTempFile, fixedCleanupDate.AddDays(-4));
+File.SetLastWriteTimeUtc(recentCacheFile, fixedCleanupDate.AddDays(-1));
+File.SetLastWriteTimeUtc(recentTempFile, fixedCleanupDate.AddDays(-1));
+Directory.SetLastWriteTimeUtc(oldEmptyDir, fixedCleanupDate.AddDays(-4));
+TemporaryFileCleanup.Cleanup(cleanupTempDir, fixedCleanupDate);
 bool missingCleanupFolderDidNotThrow = true;
 
 try
 {
-    TemporaryFileCleanup.Cleanup(fixedCleanupDate, Path.Combine(tempCleanupDir, "missing"));
+    TemporaryFileCleanup.Cleanup(Path.Combine(tempCleanupDir, "missing"), fixedCleanupDate);
 }
 catch
 {
@@ -859,11 +859,11 @@ var tests = new (string Name, bool Result)[]
     ("Default temp folder uses mpv.net LocalAppData root", Path.GetFullPath(defaultTempFolder).StartsWith(expectedLocalAppDataRoot, StringComparison.OrdinalIgnoreCase)),
     ("Default temp folder is separate from cache", !StringComparer.OrdinalIgnoreCase.Equals(Path.GetFullPath(defaultTempFolder), Path.GetFullPath(defaultCacheFolder))),
     ("Runtime component folder is added to process PATH once", runtimeComponentsPathConfigured),
-    ("Temporary cleanup deletes old cache files", !File.Exists(oldCacheFile)),
+    ("Temporary cleanup preserves old native cache files", File.Exists(oldCacheFile)),
     ("Temporary cleanup deletes old temp files", !File.Exists(oldTempFile)),
     ("Temporary cleanup keeps recent cache files", File.Exists(recentCacheFile)),
     ("Temporary cleanup keeps recent temp files", File.Exists(recentTempFile)),
-    ("Temporary cleanup deletes old empty directories", !Directory.Exists(oldEmptyDir)),
+    ("Temporary cleanup preserves unrelated cache directories", Directory.Exists(oldEmptyDir)),
     ("Temporary cleanup ignores missing folders", missingCleanupFolderDidNotThrow),
     ("MediaInfo policy accepts enabled existing local file", MediaInfoPolicy.CanUseMediaInfo(true, tempMediaFile)),
     ("MediaInfo policy rejects disabled local file", !MediaInfoPolicy.CanUseMediaInfo(false, tempMediaFile)),

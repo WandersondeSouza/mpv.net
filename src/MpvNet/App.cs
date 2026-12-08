@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using System.Globalization;
 using System.Text;
+using System.Threading.Tasks;
 
 using MpvNet.Extensions;
 using MpvNet.Help;
@@ -18,6 +19,7 @@ public class AppClass : IDisposable
     public List<string> TempFiles { get; } = new ();
 
     public string TempFolder => TemporaryFileCleanup.DefaultTempFolder + Path.DirectorySeparatorChar;
+    internal string SessionTempFolder => _temporarySession.GetDirectory();
     public string ConfPath { get => Player.ConfigFolder + "mpvnet.conf"; }
     public string ProcessInstance { get; set; } = "single";
     public string DarkMode { get; set; } = "always";
@@ -62,6 +64,7 @@ public class AppClass : IDisposable
 
     readonly ExtensionService _extensionService = new();
     readonly object _lifecycleLock = new();
+    readonly TemporarySession _temporarySession = new(AppPaths.Temp);
 
     AppSettings? _settings;
     TextWriterTraceListener? _debugTraceListener;
@@ -91,7 +94,7 @@ public class AppClass : IDisposable
         try
         {
             Log.Debug("Initializing application configuration.");
-            TemporaryFileCleanup.CleanupDefaultFolders();
+            Task.Run(() => TemporaryFileCleanup.Cleanup(AppPaths.Temp, DateTime.UtcNow));
             string resolvedConfigFolder = Player.ConfigFolder;
             EnsureInitialMpvConf();
             Dictionary<string, string> loadedPlayerConfiguration = Player.Conf;
@@ -217,6 +220,7 @@ public class AppClass : IDisposable
         }
         finally
         {
+            _temporarySession.Dispose();
             DisposeDebugTraceListener();
         }
     }

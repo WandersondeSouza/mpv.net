@@ -160,16 +160,17 @@ public sealed class AudioArtworkTests
         using var server = new Server(_ => (500, []));
         using var online = Online(cache, server);
         var resolver = new AudioArtworkResolver(cache, online);
-        var local = await resolver.ResolveAsync(Request(media) with { SelectedCoverPath = cover },
+        var local = await resolver.ResolveImageAsync(Request(media) with { SelectedCoverPath = cover },
             _ => throw new InvalidOperationException("External cover must not capture pixels."), Token);
         Assert.NotNull(local);
         Assert.False(local.AddToPlayer);
         File.Delete(cover);
-        Assert.NotNull(await AudioArtworkImage.ReadLocalAsync(local.Path, Token));
-        var embedded = await resolver.ResolveAsync(Request(media) with { HasEmbeddedCover = true },
+        Assert.NotEmpty(local.Image.Png);
+        var embedded = await resolver.ResolveImageAsync(Request(media) with { HasEmbeddedCover = true },
             _ => Task.FromResult<AlbumArtworkPixels?>(new(1, 1, [255, 0, 0, 255])), Token);
         Assert.NotNull(embedded);
-        Assert.NotEqual(local.Path, embedded.Path);
+        Assert.NotEqual(local.Image.Png, embedded.Image.Png);
+        Assert.False(Directory.Exists(cache.DirectoryPath));
         Assert.Equal(original, await File.ReadAllBytesAsync(media, Token));
         Assert.Equal(0, server.Requests);
     }
@@ -216,23 +217,32 @@ public sealed class AudioArtworkTests
     public async Task CacheBoundsSpaceAndRemovesExpiredFilesWithoutTouchingConfiguration()
     {
         using TestDirectory directory = new();
-        string old = Path.Combine(directory.Path, "old.png");
-        await File.WriteAllBytesAsync(old, [1], Token);
-        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-31));
+        var cache = new AudioArtworkCache(directory.Path);
+        string current = (await cache.StoreEntryAsync("current", await Image(), TimeSpan.FromDays(1), null, Token))!;
+        await cache.RememberAsync("shared", current, TimeSpan.FromDays(1), Token);
+        await cache.RememberAsync("expired", current, TimeSpan.FromDays(-1), Token);
         string config = Path.Combine(directory.Path, "mpv.conf");
         await File.WriteAllTextAsync(config, "unchanged", Token);
         for (int i = 0; i < AudioArtworkCache.MaxCacheBytes / AudioArtworkImage.MaxBytes; i++)
         {
-            using FileStream file = File.Create(Path.Combine(directory.Path, i + ".png"));
-            file.SetLength(AudioArtworkImage.MaxBytes);
+            string hash = AudioArtworkCache.Hash($"image {i}");
+            string path = Path.Combine(directory.Path, hash + ".png");
+            using (FileStream file = File.Create(path))
+                file.SetLength(AudioArtworkImage.MaxBytes);
+            string entry = Path.Combine(directory.Path, AudioArtworkCache.Hash($"entry {i}") + ".json");
+            await File.WriteAllTextAsync(entry,
+                JsonSerializer.Serialize(new AudioArtworkCache.Entry(hash, DateTimeOffset.UtcNow.AddDays(1))), Token);
+            File.SetLastWriteTimeUtc(entry, DateTime.UtcNow.AddDays(-1));
         }
-        var cache = new AudioArtworkCache(directory.Path);
-        string current = Path.Combine(directory.Path, "new.png");
-        await File.WriteAllBytesAsync(current, await Image(), Token);
-        File.SetLastWriteTimeUtc(current, DateTime.UtcNow.AddMinutes(1));
         await cache.CleanupAsync();
         Assert.True(File.Exists(current));
-        Assert.False(File.Exists(old));
+        Assert.False(File.Exists(Path.Combine(directory.Path, AudioArtworkCache.Hash("expired") + ".json")));
+        Assert.True((await cache.FindAsync("shared", Token)).Found);
+        Assert.All(Directory.GetFiles(directory.Path, "*.json"), entry =>
+        {
+            var record = JsonSerializer.Deserialize<AudioArtworkCache.Entry>(File.ReadAllText(entry));
+            Assert.True(File.Exists(Path.Combine(directory.Path, record!.ImageHash + ".png")));
+        });
         Assert.True(new DirectoryInfo(directory.Path).GetFiles("*.png").Sum(file => file.Length) <= AudioArtworkCache.MaxCacheBytes);
         Assert.Equal("unchanged", await File.ReadAllTextAsync(config, Token));
     }
@@ -248,25 +258,84 @@ public sealed class AudioArtworkTests
         Directory.CreateDirectory(Path.Combine(root, "nested"));
         string outside = Path.Combine(directory.Path, "outside.png");
         string nested = Path.Combine(root, "nested", "inside.png");
-        string locked = Path.Combine(root, "locked.tmp");
+        string locked = Path.Combine(root, AudioArtworkCache.Hash("locked") + ".json." + Guid.NewGuid().ToString("N") + ".tmp");
         foreach (string path in new[] { outside, nested, locked })
         {
             await File.WriteAllBytesAsync(path, [0], Token);
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-31));
         }
+        var valid = JsonSerializer.SerializeToUtf8Bytes(new AudioArtworkCache.Entry(null, DateTimeOffset.UtcNow.AddDays(1)));
         for (int i = 0; i < AudioArtworkCache.MaxFiles + 2; i++)
-            await File.WriteAllBytesAsync(Path.Combine(root, i + ".json"), [0], Token);
+            await File.WriteAllBytesAsync(Path.Combine(root, AudioArtworkCache.Hash(i.ToString()) + ".json"), valid, Token);
+        string corrupt = Path.Combine(root, AudioArtworkCache.Hash("corrupt") + ".json");
+        await File.WriteAllBytesAsync(corrupt, [0], Token);
         using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             await cache.CleanupAsync();
             Assert.True(File.Exists(locked));
+            Assert.Equal(AudioArtworkCache.MaxFiles - 1, Directory.GetFiles(root, "*.json").Length);
         }
         await cache.CleanupAsync();
         await cache.CleanupAsync();
         Assert.False(File.Exists(locked));
         Assert.True(File.Exists(outside));
         Assert.True(File.Exists(nested));
-        Assert.Equal(AudioArtworkCache.MaxFiles, Directory.GetFiles(root).Length);
+        Assert.False(File.Exists(corrupt));
+        Assert.Equal(AudioArtworkCache.MaxFiles - 1, Directory.GetFiles(root, "*.json").Length);
+    }
+
+    [Fact]
+    public async Task TwoCacheInstancesReuseOneBlobAndScrubOnlyUnreferencedFiles()
+    {
+        using TestDirectory directory = new();
+        var first = new AudioArtworkCache(directory.Path);
+        var second = new AudioArtworkCache(directory.Path);
+        byte[] png = await Image();
+        string?[] paths = await Task.WhenAll(
+            first.StoreEntryAsync("album", png, TimeSpan.FromDays(1), null, Token),
+            second.StoreEntryAsync("artist", png, TimeSpan.FromDays(1), null, Token));
+        Assert.Equal(paths[0], paths[1]);
+        Assert.Single(Directory.GetFiles(directory.Path, "*.png"));
+
+        string orphan = Path.Combine(directory.Path, AudioArtworkCache.Hash("orphan") + ".png");
+        await File.WriteAllBytesAsync(orphan, png, Token);
+        string unrelated = Path.Combine(directory.Path, "other.png");
+        await File.WriteAllBytesAsync(unrelated, png, Token);
+        await first.RememberAsync("album", paths[0], TimeSpan.FromDays(-1), Token);
+        await second.CleanupAsync();
+        Assert.False(File.Exists(orphan));
+        Assert.True(File.Exists(unrelated));
+        Assert.True(File.Exists(paths[1]));
+        await second.RememberAsync("artist", paths[1], TimeSpan.FromDays(-1), Token);
+        await first.CleanupAsync();
+        Assert.False(File.Exists(paths[1]));
+    }
+
+    [Fact]
+    public async Task ValidCacheHitDoesNotWaitForAnUnrelatedOnlineLookup()
+    {
+        using TestDirectory directory = new();
+        var cache = new AudioArtworkCache(directory.Path);
+        var cachedIdentity = new AudioArtworkIdentity(null, null, Release);
+        string? path = await cache.StoreEntryAsync(cachedIdentity.Key!, await Image(), TimeSpan.FromDays(1), null, Token);
+        using var server = new Server(_ => (404, []), delay: TimeSpan.FromSeconds(10));
+        using var online = Online(cache, server, timeout: TimeSpan.FromSeconds(15));
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        Task<string?> lookup = online.FindAsync(new AudioArtworkIdentity(null, null, Guid.NewGuid().ToString()), pending.Token);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        wait.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (Volatile.Read(ref server.Requests) == 0)
+                await Task.Delay(20, wait.Token);
+            Assert.Equal(path, await online.FindAsync(cachedIdentity, Token).WaitAsync(TimeSpan.FromSeconds(2), Token));
+            Assert.Equal(1, server.Requests);
+        }
+        finally
+        {
+            await pending.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lookup);
+        }
     }
 
     [Fact]

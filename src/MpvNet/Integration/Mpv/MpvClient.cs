@@ -330,7 +330,11 @@ public partial class MpvClient : IDisposable
     protected virtual void OnGetPropertyReply() => GetPropertyReply?.Invoke();
     protected virtual void OnSetPropertyReply() => SetPropertyReply?.Invoke();
     protected virtual void OnCommandReply() => CommandReply?.Invoke();
-    internal virtual void OnCommandReply(MpvEventSnapshot data) => OnCommandReply();
+    internal virtual void OnCommandReply(MpvEventSnapshot data)
+    {
+        CompleteArtworkCommand(data.ReplyUserData);
+        OnCommandReply();
+    }
     protected virtual void OnStartFile() => StartFile?.Invoke();
     protected virtual void OnVideoReconfig() => VideoReconfig?.Invoke();
     protected virtual void OnAudioReconfig() => AudioReconfig?.Invoke();

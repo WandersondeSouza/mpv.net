@@ -1236,7 +1236,6 @@ public partial class MainForm : Form
         _mediaTransport?.Dispose();
         _mediaTransport = null;
         DisposeAudioArtwork();
-        _audioArtworkCache.RemoveSessionFiles();
 
         if (ReferenceEquals(Instance, this))
             Instance = null;
@@ -1275,7 +1274,7 @@ public partial class MainForm : Form
         if (e.Cancel)
             return;
 
-        ResetAudioArtwork();
+        ResetAudioArtwork(Interlocked.Read(ref _mediaTransportGeneration));
         DisposeVideoClick();
         _lifetimeCancellation.Cancel();
         _pendingMenuCommands.Clear();
