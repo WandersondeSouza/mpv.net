@@ -27,12 +27,14 @@ public sealed class GitHubReleaseMetadataTests
             Assert.Contains("mpv.net/", request.Headers.UserAgent.ToString());
             Assert.Null(request.Headers.Range);
             return Json("""
-                {"assets":[{"name":"tool.exe","browser_download_url":"https://github.com/example/tool.exe",
+                {"tag_name":"2026.12.07.232651","assets":[{"name":"tool.exe","browser_download_url":"https://github.com/example/tool.exe",
                 "digest":"sha256:abc","size":123,"future_field":true}],"other_field":[]}
                 """);
         });
         var client = new GitHubReleaseMetadataClient(http, TimeSpan.FromSeconds(5));
-        GitHubAsset asset = Assert.Single((await client.GetReleaseAsync(ReleaseUrl, Token)).Assets);
+        GitHubRelease release = await client.GetReleaseAsync(ReleaseUrl, Token);
+        Assert.Equal("2026.12.07.232651", release.Tag);
+        GitHubAsset asset = Assert.Single(release.Assets);
         Assert.Equal("tool.exe", asset.Name);
         Assert.Equal("https://github.com/example/tool.exe", asset.BrowserDownloadUrl);
         Assert.Equal("sha256:abc", asset.Digest);

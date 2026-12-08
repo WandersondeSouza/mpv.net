@@ -159,6 +159,35 @@ public sealed class RuntimeComponentTests
             parameters.Select(parameter => parameter.ParameterType));
     }
 
+    [Theory]
+    [InlineData(false, false, null, true, "unavailable: yt-dlp was not found")]
+    [InlineData(true, false, null, true, "unavailable: yt-dlp candidate is invalid")]
+    [InlineData(true, true, null, true, "unverified:")]
+    [InlineData(true, true, "2026.12.07.232651", false, "requires explicit yt-dlp configuration:")]
+    [InlineData(true, true, "2026.12.07.232651", true, "estimated:")]
+    public void EjsDiagnosticDistinguishesExtractorAndRuntimeEvidence(
+        bool exists, bool isValid, string? version, bool enabledByDefault, string expected)
+    {
+        ComponentResolutionResult candidate = new(
+            "yt-dlp.exe", null, ComponentSource.None, exists, isValid, null, null, null);
+        JavaScriptRuntimeCapability runtime = enabledByDefault
+            ? new("Deno", "deno", "2.9", true, true, true)
+            : new("Node.js", "node", "24.0", true, true, false);
+
+        Assert.StartsWith(expected, OnlineMediaDiagnostics.DescribeEjsCapability(candidate, version, runtime));
+    }
+
+    [Theory]
+    [InlineData(0, "2026.12.07.232651\nwarning goes here", "2026.12.07.232651")]
+    [InlineData(0, "2026.12.06", "2026.12.06")]
+    [InlineData(0, "some warning about 2026.12.06", null)]
+    [InlineData(1, "2026.12.06", null)]
+    public void YtDlpVersionRequiresASuccessfulProbeAndAStandaloneVersion(
+        int exitCode, string output, string? expected)
+    {
+        Assert.Equal(expected, OnlineMediaDiagnostics.ReadYtDlpVersion(new(true, exitCode, output, null)));
+    }
+
     [Fact]
     public void FileDigestUsesLowercaseSha256()
     {

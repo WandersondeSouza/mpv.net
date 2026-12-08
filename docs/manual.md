@@ -118,7 +118,9 @@ podem ser abertos diretamente. Veja as [regras de descoberta de mídia](develope
 
 Cole a URL com `Ctrl+v` ou [passe-a na linha de comando](#linha-de-comando).
 Para páginas compatíveis, como YouTube ou Vimeo, o mpv usa o yt-dlp. Links do
-YouTube com `list=` podem abrir a playlist. O acesso depende da versão do
+YouTube com `list=` podem abrir a playlist. Se você já usa `ytdl-raw-options`
+personalizado, acrescente `yes-playlist=` a essas opções quando quiser
+expandir a coleção. O acesso depende da versão do
 extrator, do serviço e do conteúdo. Alguns vídeos exigem autenticação ou têm
 proteção DRM. Mantenha cookies e URLs privadas fora dos logs compartilhados.
 Consulte o [diagnóstico de streaming](developer/mpv-integration.md#diagnóstico-da-cadeia-online)
@@ -141,9 +143,12 @@ apenas URLs cujos parâmetros você pode expor. O histórico fica em texto
 legível. O filtro exclui URLs com credenciais, fragmentos ou parâmetros
 sensíveis reconhecidos.
 
-O player prepara os componentes online em segundo plano e usa a rede para
-baixar os que estiverem ausentes ou vencidos. Para conferir as versões, execute
-`mpvnet.exe --diagnose-components`. O diagnóstico não baixa arquivos.
+O player prepara os componentes online em segundo plano. Na inicialização, ele
+consulta uma nova versão do yt-dlp quando a última consulta bem-sucedida ou o
+download mais recente completar 24 horas. Para consultar imediatamente e
+atualizar somente a cópia gerenciada do yt-dlp, execute
+`mpvnet.com --update-yt-dlp` no terminal. Para conferir o estado local sem
+baixar arquivos, execute `mpvnet.exe --diagnose-components`.
 A preparação de dependências e os caminhos estão em
 [Componentes auxiliares de runtime](developer/configuration.md#componentes-auxiliares-de-runtime).
 

@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,116 +7,137 @@ namespace MpvNet;
 
 internal static class RuntimeComponentService
 {
-    static readonly TimeSpan RefreshInterval = TimeSpan.FromDays(20);
+    static readonly TimeSpan DefaultRefreshInterval = TimeSpan.FromDays(20);
+    static readonly TimeSpan YtDlpRefreshInterval = TimeSpan.FromHours(24);
 
-    public static async Task EnsureComponentsAsync(CancellationToken cancellationToken)
+    public static async Task EnsureComponentsAsync(
+        CancellationToken cancellationToken, Action? onlineComponentsReady = null)
     {
         IReadOnlyList<RuntimeComponentDefinition> definitions = RuntimeComponentCatalog.Definitions;
-        Log.Debug(
-            $"Starting runtime component bootstrap. localAppData='{Log.SafeValue(AppPaths.LocalAppData)}', components='{Log.SafeValue(RuntimeComponentPaths.ComponentsFolder)}', staging='{Log.SafeValue(RuntimeComponentPaths.TempFolder)}', count={definitions.Count}");
-        Directory.CreateDirectory(RuntimeComponentPaths.ComponentsFolder);
+        using RuntimeComponentUpdateLock updateLock = await BeginUpdateAsync(cancellationToken).ConfigureAwait(false);
 
-        using RuntimeComponentUpdateLock updateLock = await RuntimeComponentUpdateLock.AcquireAsync(cancellationToken)
+        await RunBootstrapPhaseAsync(
+            definitions.Where(item => item.Kind != RuntimeComponentDownloadKind.GitHubZip)
+                .Select(item => new[] { item }),
+            cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        onlineComponentsReady?.Invoke();
+
+        await RunBootstrapPhaseAsync(
+            definitions.Where(item => item.Kind == RuntimeComponentDownloadKind.GitHubZip)
+                .GroupBy(item => (item.ReleaseApiUrl, item.AssetPattern))
+                .Select(group => group.ToArray()),
+            cancellationToken).ConfigureAwait(false);
+
+        Log.Debug("Runtime component bootstrap finished.");
+    }
+
+    public static async Task<bool> UpdateYtDlpAsync(CancellationToken cancellationToken)
+    {
+        using RuntimeComponentUpdateLock updateLock = await BeginUpdateAsync(cancellationToken).ConfigureAwait(false);
+        RuntimeComponentDefinition definition = RuntimeComponentCatalog.Definitions.Single(IsYtDlp);
+        return await UpdatePhaseAsync([[definition]], forceCheck: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    static async Task<RuntimeComponentUpdateLock> BeginUpdateAsync(CancellationToken cancellationToken)
+    {
+        RuntimeComponentUpdateLock updateLock = await RuntimeComponentUpdateLock.AcquireAsync(cancellationToken)
             .ConfigureAwait(false);
-        RuntimeComponentStore.RecoverInterruptedPromotion();
-        RuntimeComponentStore.CleanupStaleStaging();
-        RuntimeComponentDownloads.CleanupStalePartials();
-
-        string? staging = null;
-        bool generationChanged = false;
-
         try
         {
-            // Download one component at a time. Each Ensure method awaits the
-            // download, validation and metadata write (including
-            // LastCheckedUtc) before this loop advances to the next item.
-            // All completed items share one staging generation and are
-            // promoted once, so the first run does not remove and recreate
-            // Component\current for every downloaded component.
-            foreach (RuntimeComponentDefinition definition in definitions.Where(
-                         item => item.Kind != RuntimeComponentDownloadKind.GitHubZip))
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(RuntimeComponentPaths.ComponentsFolder);
+            RuntimeComponentStore.RecoverInterruptedPromotion();
+            RuntimeComponentStore.CleanupStaleStaging();
+            RuntimeComponentDownloads.CleanupStalePartials();
+            return updateLock;
+        }
+        catch
+        {
+            updateLock.Dispose();
+            throw;
+        }
+    }
+
+    static async Task RunBootstrapPhaseAsync(
+        IEnumerable<RuntimeComponentDefinition[]> groups, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await UpdatePhaseAsync(groups, forceCheck: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            Log.Error(ex, "Component update phase failed before promotion; keeping the active generation.");
+        }
+    }
+
+    static async Task<bool> UpdatePhaseAsync(
+        IEnumerable<RuntimeComponentDefinition[]> groups, bool forceCheck, CancellationToken cancellationToken)
+    {
+        string? staging = null;
+        bool generationChanged = false;
+        try
+        {
+            foreach (RuntimeComponentDefinition[] definitions in groups)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                RuntimeComponentMetadata? metadata = await LoadMetadataAsync(definition, cancellationToken).ConfigureAwait(false);
-                if (await IsFreshAndValidAsync(metadata, [definition], cancellationToken).ConfigureAwait(false))
-                {
-                    Log.Debug($"Runtime component cache is fresh and valid; skipping update. file='{definition.FileName}'");
-                    continue;
-                }
-
+                RuntimeComponentDefinition primary = definitions[0];
                 try
                 {
-                    GitHubAsset asset = await ResolveReleaseAssetAsync(definition, cancellationToken).ConfigureAwait(false);
-                    if (await TryReuseUnchangedAsync(asset, metadata, [definition], cancellationToken).ConfigureAwait(false))
+                    RuntimeComponentMetadata? metadata = await LoadMetadataAsync(primary, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (await IsFreshAndValidAsync(metadata, definitions, cancellationToken, forceCheck: forceCheck)
+                        .ConfigureAwait(false))
                     {
-                        if (staging is not null)
-                            await SaveReusedMetadataAsync(staging, definition, metadata!, cancellationToken).ConfigureAwait(false);
+                        Log.Debug($"Runtime component cache is fresh and valid; skipping update. file='{primary.FileName}'");
                         continue;
                     }
-                    staging ??= RuntimeComponentStore.CreateStagingSnapshot(cancellationToken);
-                    await EnsureComponentAsync(definition, asset, staging, cancellationToken).ConfigureAwait(false);
-                    generationChanged = true;
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, $"Component update failed for {definition.FileName}; retaining the previous valid component generation.");
-                }
-            }
 
-            foreach (IGrouping<string, RuntimeComponentDefinition> bundle in definitions
-                         .Where(item => item.Kind == RuntimeComponentDownloadKind.GitHubZip)
-                         .GroupBy(item => $"{item.ReleaseApiUrl}|{item.AssetPattern}", StringComparer.OrdinalIgnoreCase))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                RuntimeComponentDefinition primary = bundle.First();
-                RuntimeComponentDefinition[] bundleDefinitions = bundle.ToArray();
-                RuntimeComponentMetadata? metadata = await LoadMetadataAsync(primary, cancellationToken).ConfigureAwait(false);
-                if (await IsFreshAndValidAsync(metadata, bundleDefinitions, cancellationToken).ConfigureAwait(false))
-                {
-                    Log.Debug("FFmpeg bundle cache is fresh and valid; skipping update.");
-                    continue;
-                }
-
-                try
-                {
                     GitHubAsset asset = await ResolveReleaseAssetAsync(primary, cancellationToken).ConfigureAwait(false);
-                    if (await TryReuseUnchangedAsync(asset, metadata, bundleDefinitions, cancellationToken).ConfigureAwait(false))
+                    if (await TryReuseUnchangedAsync(asset, metadata, definitions, cancellationToken)
+                        .ConfigureAwait(false))
                     {
                         if (staging is not null)
                             await SaveReusedMetadataAsync(staging, primary, metadata!, cancellationToken).ConfigureAwait(false);
                         continue;
                     }
-                    staging ??= RuntimeComponentStore.CreateStagingSnapshot(cancellationToken);
-                    await EnsureBundleAsync(bundleDefinitions, asset, staging, cancellationToken).ConfigureAwait(false);
-                    generationChanged = true;
+
+                    string prepared = RuntimeComponentStore.CreateStagingDirectory();
+                    try
+                    {
+                        await PrepareUnitAsync(definitions, asset, prepared, cancellationToken).ConfigureAwait(false);
+                        staging ??= RuntimeComponentStore.CreateStagingSnapshot(cancellationToken);
+                        string[] files = [.. definitions.Select(item => item.FileName), GetMetadataFileName(primary)];
+                        RuntimeComponentStore.ApplyPreparedFiles(prepared, staging, files, cancellationToken);
+                        generationChanged = true;
+                    }
+                    finally
+                    {
+                        RuntimeComponentFileSystem.DeleteIfExists(prepared);
+                    }
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                catch (Exception ex) when (!forceCheck && ex is not RuntimeComponentStagingException &&
+                    !cancellationToken.IsCancellationRequested)
                 {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "FFmpeg bundle update failed; retaining the previous valid component generation.");
+                    Log.Error(ex, $"Component update failed for {primary.FileName}; retaining its previous files.");
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (generationChanged && staging is not null)
             {
                 await RuntimeComponentStore.PromoteAsync(staging, cancellationToken).ConfigureAwait(false);
                 staging = null;
             }
+
+            return generationChanged;
         }
         finally
         {
             if (staging is not null)
                 RuntimeComponentFileSystem.DeleteIfExists(staging);
         }
-
-        Log.Debug("Runtime component bootstrap finished.");
     }
 
     public static string DescribeCacheStatus()
@@ -150,6 +170,7 @@ internal static class RuntimeComponentService
 
             List<string> problems = [];
             List<string> fileChecks = [];
+            TimeSpan refreshInterval = GetRefreshInterval(primary);
             if (metadata is null)
                 problems.Add(metadataError is null ? "successful download metadata is missing or invalid" :
                     $"metadata could not be read: {metadataError}");
@@ -157,8 +178,8 @@ internal static class RuntimeComponentService
             {
                 if (ParseSha256(metadata.Digest) is null)
                     problems.Add("published asset SHA-256 metadata is missing or invalid");
-                if (GetLastFreshnessCheck(metadata) <= now.Subtract(RefreshInterval))
-                    problems.Add("last successful download or unchanged-release verification is older than the 20-day refresh interval");
+                if (IsReleaseCheckDue(metadata, primary, now))
+                    problems.Add($"last successful download or unchanged-release verification reached the {refreshInterval.TotalHours:0}-hour refresh interval");
             }
 
             foreach (RuntimeComponentDefinition definition in definitions)
@@ -219,7 +240,8 @@ internal static class RuntimeComponentService
             string reason = problems.Count == 0 ? "<none>" : string.Join("; ", problems);
             lines.Add(
                 $"{group.Key}: state={state}; lastSuccessfulDownloadUtc={lastSuccessfulDownload}; ageDays={ageDays}; " +
-                $"lastReleaseCheckUtc={metadata?.LastReleaseCheckUtc?.ToString("O") ?? "<none>"}; " +
+                $"lastReleaseCheckUtc={metadata?.LastReleaseCheckUtc?.ToString("O") ?? "<none>"}; refreshHours={refreshInterval.TotalHours:0}; " +
+                $"releaseTag={Log.SafeValue(metadata?.ReleaseTag)}; executableVersion={Log.SafeValue(metadata?.ExecutableVersion)}; " +
                 $"asset={version}; assetSha256={assetDigest}; files=[{string.Join(" | ", fileChecks)}]; reason={reason}");
         }
 
@@ -227,86 +249,45 @@ internal static class RuntimeComponentService
         return string.Join(Environment.NewLine, lines);
     }
 
-    static async Task EnsureBundleAsync(
-        IReadOnlyList<RuntimeComponentDefinition> definitions,
-        GitHubAsset asset,
-        string staging,
-        CancellationToken cancellationToken)
+    static async Task PrepareUnitAsync(
+        IReadOnlyList<RuntimeComponentDefinition> definitions, GitHubAsset asset,
+        string preparedDirectory, CancellationToken cancellationToken)
     {
         RuntimeComponentDefinition primary = definitions[0];
-        DownloadedRuntimeAsset archive = await DownloadReleaseAssetAsync(primary, asset, staging, cancellationToken)
+        DownloadedRuntimeAsset download = await DownloadReleaseAssetAsync(
+            primary, asset, preparedDirectory, cancellationToken).ConfigureAwait(false);
+        ValidateDigest(primary.FileName, RuntimeComponentFileSystem.GetFileDigest(download.Path), download.Digest);
+
+        string executable = Path.Combine(preparedDirectory, primary.FileName);
+        if (primary.Kind == RuntimeComponentDownloadKind.Direct)
+            File.Move(download.Path, executable);
+        else
+            ExtractBundle(download.Path, preparedDirectory, definitions);
+
+        ValidateComponents(preparedDirectory, definitions);
+        string? executableVersion = IsYtDlp(primary) ? ValidateYtDlpVersion(executable, cancellationToken) : null;
+        await SaveMetadataAsync(preparedDirectory, primary, download, definitions, executableVersion, cancellationToken)
             .ConfigureAwait(false);
-        string workDirectory = Path.Combine(staging, ".ffmpeg-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(workDirectory);
-        try
-        {
-            Stopwatch phase = Stopwatch.StartNew();
-            ValidateDigest(primary.FileName, RuntimeComponentFileSystem.GetFileDigest(archive.Path), archive.Digest);
-            Log.Debug($"Runtime component checksum phase completed. component='ffmpeg-bundle', elapsedSeconds={phase.Elapsed.TotalSeconds:0.0}");
-            phase.Restart();
-            ExtractBundle(archive.Path, workDirectory, definitions);
-            ValidateComponents(workDirectory, definitions);
-            Log.Debug($"Runtime component extraction and validation completed. component='ffmpeg-bundle', elapsedSeconds={phase.Elapsed.TotalSeconds:0.0}");
-
-            foreach (RuntimeComponentDefinition definition in definitions)
-            {
-                File.Move(
-                    Path.Combine(workDirectory, definition.FileName),
-                    Path.Combine(staging, definition.FileName),
-                    overwrite: true);
-            }
-        }
-        finally
-        {
-            RuntimeComponentFileSystem.DeleteIfExists(archive.Path);
-            RuntimeComponentFileSystem.DeleteIfExists(workDirectory);
-        }
-
-        await SaveMetadataAsync(staging, primary, archive, definitions, cancellationToken).ConfigureAwait(false);
-        Log.Debug($"Runtime component download completed and metadata saved. component='ffmpeg-bundle', lastCheckedUtc='{DateTimeOffset.UtcNow:O}'");
+        Log.Debug($"Runtime component files and manifest are ready for staging. file='{primary.FileName}'");
     }
 
-    static async Task EnsureComponentAsync(
-        RuntimeComponentDefinition definition,
-        GitHubAsset asset,
-        string staging,
-        CancellationToken cancellationToken)
+    internal static string ValidateYtDlpVersion(string executable, CancellationToken cancellationToken)
     {
-        DownloadedRuntimeAsset downloaded = await DownloadReleaseAssetAsync(definition, asset, staging, cancellationToken)
-            .ConfigureAwait(false);
-        string workDirectory = Path.Combine(staging, ".component-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(workDirectory);
-        try
-        {
-            Stopwatch phase = Stopwatch.StartNew();
-            ValidateDigest(definition.FileName, RuntimeComponentFileSystem.GetFileDigest(downloaded.Path), downloaded.Digest);
-            Log.Debug($"Runtime component checksum phase completed. file='{definition.FileName}', elapsedSeconds={phase.Elapsed.TotalSeconds:0.0}");
-            phase.Restart();
-            if (definition.Kind == RuntimeComponentDownloadKind.GitHubZipSingle)
-            {
-                ExtractBundle(downloaded.Path, workDirectory, [definition]);
-            }
-            else
-            {
-                File.Move(downloaded.Path, Path.Combine(workDirectory, definition.FileName), overwrite: true);
-            }
-
-            ValidateComponents(workDirectory, [definition]);
-            Log.Debug($"Runtime component extraction and validation completed. file='{definition.FileName}', elapsedSeconds={phase.Elapsed.TotalSeconds:0.0}");
-            File.Move(
-                Path.Combine(workDirectory, definition.FileName),
-                Path.Combine(staging, definition.FileName),
-                overwrite: true);
-        }
-        finally
-        {
-            RuntimeComponentFileSystem.DeleteIfExists(downloaded.Path);
-            RuntimeComponentFileSystem.DeleteIfExists(workDirectory);
-        }
-
-        await SaveMetadataAsync(staging, definition, downloaded, [definition], cancellationToken).ConfigureAwait(false);
-        Log.Debug($"Runtime component download completed and metadata saved. file='{definition.FileName}', lastCheckedUtc='{DateTimeOffset.UtcNow:O}'");
+        string? version = OnlineMediaDiagnostics.ReadYtDlpVersion(
+            OnlineMediaDiagnostics.Probe(executable, cancellationToken, "--ignore-config", "--version"));
+        if (version is null)
+            throw new InvalidOperationException("The staged yt-dlp executable did not report a valid version.");
+        return version;
     }
+
+    static string GetMetadataFileName(RuntimeComponentDefinition definition) =>
+        Path.GetFileName(RuntimeComponentPaths.GetMetadataPath(definition));
+
+    static bool IsYtDlp(RuntimeComponentDefinition definition) =>
+        definition.FileName.Equals("yt-dlp.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal static TimeSpan GetRefreshInterval(RuntimeComponentDefinition definition) =>
+        IsYtDlp(definition) ? YtDlpRefreshInterval : DefaultRefreshInterval;
 
     static async Task<RuntimeComponentMetadata?> LoadMetadataAsync(
         RuntimeComponentDefinition definition,
@@ -326,6 +307,10 @@ internal static class RuntimeComponentService
         metadata.LastReleaseCheckUtc is DateTimeOffset check && check > metadata.LastCheckedUtc
             ? check : metadata.LastCheckedUtc;
 
+    internal static bool IsReleaseCheckDue(
+        RuntimeComponentMetadata metadata, RuntimeComponentDefinition definition, DateTimeOffset now) =>
+        GetLastFreshnessCheck(metadata) <= now - GetRefreshInterval(definition);
+
     internal static async Task<bool> TryReuseUnchangedAsync(
         GitHubAsset asset, RuntimeComponentMetadata? metadata,
         IReadOnlyList<RuntimeComponentDefinition> definitions, CancellationToken cancellationToken,
@@ -339,6 +324,8 @@ internal static class RuntimeComponentService
             return false;
 
         metadata.LastReleaseCheckUtc = DateTimeOffset.UtcNow;
+        if (!string.IsNullOrWhiteSpace(asset.ReleaseTag))
+            metadata.ReleaseTag = asset.ReleaseTag;
         await SaveReusedMetadataAsync(componentFolder ?? RuntimeComponentPaths.CurrentFolder,
             definitions[0], metadata, cancellationToken).ConfigureAwait(false);
         Log.Debug($"Runtime component release is unchanged; local SHA-256 verified without downloading. file='{definitions[0].FileName}', lastReleaseCheckUtc='{metadata.LastReleaseCheckUtc:O}'");
@@ -357,9 +344,10 @@ internal static class RuntimeComponentService
         CancellationToken cancellationToken,
         bool requireFresh = true,
         bool verifyDigest = false,
-        string? componentFolder = null)
+        string? componentFolder = null,
+        bool forceCheck = false)
     {
-        if (metadata is null)
+        if (forceCheck || metadata is null)
         {
             return false;
         }
@@ -370,7 +358,7 @@ internal static class RuntimeComponentService
             return false;
         }
 
-        if ((requireFresh && GetLastFreshnessCheck(metadata) <= DateTimeOffset.UtcNow.Subtract(RefreshInterval)) ||
+        if ((requireFresh && IsReleaseCheckDue(metadata, definitions[0], DateTimeOffset.UtcNow)) ||
             ParseSha256(metadata.Digest) is null || metadata.FileDigests is null || metadata.FileDigests.Count == 0)
             return false;
 
@@ -482,6 +470,7 @@ internal static class RuntimeComponentService
         if (ParseSha256(asset.Digest) is null)
             throw new InvalidOperationException($"A published SHA-256 digest is required for {definition.FileName}.");
 
+        asset.ReleaseTag = release.Tag;
         return asset;
     }
 
@@ -500,7 +489,7 @@ internal static class RuntimeComponentService
         cancellationToken.ThrowIfCancellationRequested();
         File.Move(partial, destination);
         Log.Debug($"Runtime component asset download succeeded. file='{definition.FileName}', asset='{Log.SafeValue(assetName)}', bytes={fileSize}");
-        return new DownloadedRuntimeAsset(destination, digest, asset.BrowserDownloadUrl!, fileSize, assetName);
+        return new DownloadedRuntimeAsset(destination, digest, asset.BrowserDownloadUrl!, fileSize, assetName, asset.ReleaseTag);
     }
 
     static string? ParseSha256(string? value)
@@ -581,6 +570,7 @@ internal static class RuntimeComponentService
         RuntimeComponentDefinition definition,
         DownloadedRuntimeAsset download,
         IReadOnlyList<RuntimeComponentDefinition> definitions,
+        string? executableVersion,
         CancellationToken cancellationToken)
     {
         var digests = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -598,6 +588,8 @@ internal static class RuntimeComponentService
         {
             Component = definition.Kind == RuntimeComponentDownloadKind.GitHubZip ? "ffmpeg-bundle" : definition.FileName,
             Version = download.AssetName,
+            ReleaseTag = download.ReleaseTag,
+            ExecutableVersion = executableVersion,
             Digest = download.Digest,
             SourceUrl = download.SourceUrl,
             LastCheckedUtc = DateTimeOffset.UtcNow,
@@ -606,9 +598,8 @@ internal static class RuntimeComponentService
             FileDigests = digests,
             FileFingerprints = fingerprints
         };
-        string metadataFileName = Path.GetFileName(RuntimeComponentPaths.GetMetadataPath(definition));
         await RuntimeComponentMetadataStore.SaveAsync(
-            Path.Combine(stagingDirectory, metadataFileName), metadata, cancellationToken).ConfigureAwait(false);
+            Path.Combine(stagingDirectory, GetMetadataFileName(definition)), metadata, cancellationToken).ConfigureAwait(false);
     }
 
     static void ValidateDigest(string fileName, string localDigest, string remoteDigest)

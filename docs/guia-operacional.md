@@ -107,6 +107,49 @@ transporte HLS/DASH/RTSP/RTMP, YouTube e o checklist manual acima. Uma etapa
 com build/testes aprovados pode manter essas validações externas pendentes,
 identificando o ambiente e sem prometer ganho de desempenho não medido.
 
+### Comparar versões do yt-dlp
+
+Use o mesmo build Windows e a mesma revisão do libmpv em todas as execuções.
+No PowerShell, a partir da pasta que contém `mpvnet.exe` e `mpvnet.com`, crie
+um perfil e um cache exclusivos para o ensaio.
+
+```powershell
+$ensaio = Join-Path $env:TEMP ("mpvnet-ytdlp-" + [guid]::NewGuid().ToString("N"))
+$env:MPVNET_LOCAL_APPDATA = Join-Path $ensaio "dados"
+$perfil = New-Item -ItemType Directory -Path (Join-Path $ensaio "perfil")
+.\mpvnet.com --diagnose-components
+.\mpvnet.com "--config-dir=$($perfil.FullName)"
+```
+
+1. No primeiro arranque, abra um arquivo local ou uma URL HTTP de mídia direta
+   durante a instalação. Quando yt-dlp e Deno aparecerem em
+   `dados/mpv.net/Component/current`, abra uma página pública de vídeo. Confirme
+   que a extração pode iniciar enquanto o FFmpeg ainda está sendo preparado.
+2. Feche a janela e execute `.\mpvnet.com --update-yt-dlp` duas vezes. Registre
+   a tag, a versão do executável e `sha256=match` de
+   `--diagnose-components` antes e depois. Com a mesma release, confirme que a
+   segunda consulta preserva a data do último download. Para validar o upgrade
+   real, repita com uma cópia de cache gerenciado que tenha uma nightly anterior
+   e seu manifesto original. Confirme a troca do par executável e manifesto.
+3. Baixe duas nightlies identificadas dos
+   [releases oficiais](https://github.com/yt-dlp/yt-dlp-nightly-builds/releases)
+   e confira os SHA-256 publicados. Em sessões novas, selecione cada cópia
+   através de `ytdl_path=<caminho absoluto>` em
+   `perfil/script-opts/ytdl_hook.conf`. Use o mesmo Deno, libmpv e opções do
+   player. Confirme a cópia efetiva pelo log de depuração do hook, quando
+   disponível. Remova esse arquivo do perfil de ensaio para retestar a
+   resolução automática.
+4. Para cada versão, abra um VOD do YouTube, um link com `v=` e `list=`, o
+   mesmo link com `--ytdl-raw-options=no-playlist=`, uma live pública, uma
+   página pública de outro provedor e uma URL direta de mídia. Registre avanço
+   da reprodução, presença de faixas, item inicial e contagem da playlist.
+   Verifique próximo e anterior na playlist expandida.
+
+Registre a data e se cada falha ocorreu na extração, no transporte ou após abrir
+a mídia. Separe respostas do provedor, como login ou indisponibilidade, de falhas
+obtidas com fixtures locais. Retire `MPVNET_LOCAL_APPDATA` do ambiente de teste
+ao concluir ou feche o terminal dedicado ao ensaio.
+
 </details>
 
 ## Gerar pacotes locais

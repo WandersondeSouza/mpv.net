@@ -159,29 +159,39 @@ public sealed class StartupLocalizationTests
             await pipe.ConnectAsync(timeout.Token);
             using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-            // The native IPC property verifies the text actually installed in mpv,
-            // rather than just proving that the gettext entry exists.
-            string query = JsonSerializer.Serialize(new { command = new[] { "get_property", property }, request_id = 1 });
-            while (!timeout.IsCancellationRequested)
+            int nextRequestId = 0;
+            async Task<string> ReadPropertyAsync(string name, string? requiredValue)
             {
-                await writer.WriteLineAsync(query.AsMemory(), timeout.Token);
-                while (await reader.ReadLineAsync(timeout.Token) is { } line)
+                int requestId = ++nextRequestId;
+                string query = JsonSerializer.Serialize(new { command = new[] { "get_property", name }, request_id = requestId });
+                while (!timeout.IsCancellationRequested)
                 {
-                    using JsonDocument response = JsonDocument.Parse(line);
-                    if (!response.RootElement.TryGetProperty("request_id", out JsonElement request) || request.GetInt32() != 1)
-                        continue;
-                    // IPC may accept a connection just before the frontend
-                    // publishes the translated script properties.
-                    if (response.RootElement.GetProperty("error").GetString() != "success")
+                    await writer.WriteLineAsync(query.AsMemory(), timeout.Token);
+                    while (await reader.ReadLineAsync(timeout.Token) is { } line)
+                    {
+                        using JsonDocument response = JsonDocument.Parse(line);
+                        if (!response.RootElement.TryGetProperty("request_id", out JsonElement request) ||
+                            request.GetInt32() != requestId)
+                            continue;
+                        if (response.RootElement.GetProperty("error").GetString() == "success")
+                        {
+                            string actual = response.RootElement.GetProperty("data").GetString()!;
+                            if (requiredValue == null || actual == requiredValue)
+                                return actual;
+                        }
                         break;
-                    string actual = response.RootElement.GetProperty("data").GetString()!;
-                    if (expected == null || actual == expected)
-                        return actual;
-                    break;
+                    }
+                    await Task.Delay(20, timeout.Token);
                 }
-                await Task.Delay(20, timeout.Token);
+                throw new IOException($"The player did not return '{name}' before the startup timeout.");
             }
-            throw new IOException("The player closed its IPC connection before returning the initial message.");
+
+            string result = await ReadPropertyAsync(property, expected);
+            // libmpv can answer IPC before the frontend's own client exists.
+            await ReadPropertyAsync("user-data/frontend/name", "mpv.net");
+            await writer.WriteLineAsync("""{"command":["quit"]}""".AsMemory(), timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            return result;
         }
         finally
         {

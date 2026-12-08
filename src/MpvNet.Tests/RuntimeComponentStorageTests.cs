@@ -77,7 +77,7 @@ public sealed class RuntimeComponentStorageTests
         DateTimeOffset downloadDate = metadata.LastCheckedUtc;
 
         bool reused = await RuntimeComponentService.TryReuseUnchangedAsync(
-            new GitHubAsset { Digest = "sha256:" + metadata.Digest }, metadata, [definition],
+            new GitHubAsset { Digest = "sha256:" + metadata.Digest, ReleaseTag = "2026.12.07.232651" }, metadata, [definition],
             CancellationToken.None, directory.Path);
         RuntimeComponentMetadata? saved = await RuntimeComponentMetadataStore.LoadAsync(
             Path.Combine(directory.Path, "yt-dlp.exe.json"), CancellationToken.None);
@@ -85,8 +85,189 @@ public sealed class RuntimeComponentStorageTests
         Assert.True(reused);
         Assert.Equal(downloadDate, saved!.LastCheckedUtc);
         Assert.True(saved.LastReleaseCheckUtc > downloadDate);
+        Assert.Equal("2026.12.07.232651", saved.ReleaseTag);
+        Assert.Null(saved.ExecutableVersion);
         Assert.True(await RuntimeComponentService.IsFreshAndValidAsync(
             saved, [definition], CancellationToken.None, componentFolder: directory.Path));
+    }
+
+    [Theory]
+    [InlineData("yt-dlp.exe", 24)]
+    [InlineData("deno.exe", 480)]
+    [InlineData("ffmpeg.exe", 480)]
+    public void ReleaseCheckUsesTheComponentIntervalAndLatestSuccessfulCheck(string file, int hours)
+    {
+        RuntimeComponentDefinition definition = new(file, "", "", RuntimeComponentDownloadKind.Direct);
+        DateTimeOffset now = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        RuntimeComponentMetadata metadata = new() { LastCheckedUtc = now.AddHours(-hours) };
+
+        Assert.True(RuntimeComponentService.IsReleaseCheckDue(metadata, definition, now));
+        metadata.LastReleaseCheckUtc = metadata.LastCheckedUtc.AddSeconds(1);
+        Assert.False(RuntimeComponentService.IsReleaseCheckDue(metadata, definition, now));
+    }
+
+    [Fact]
+    public async Task ManualCheckBypassesFreshnessAndStillVerifiesAnUnchangedDigest()
+    {
+        using TestDirectory directory = new();
+        RuntimeComponentDefinition definition = new("yt-dlp.exe", "", "", RuntimeComponentDownloadKind.Direct);
+        RuntimeComponentMetadata metadata = CreateMetadata(directory.Path, definition);
+        metadata.LastCheckedUtc = DateTimeOffset.UtcNow;
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        Assert.True(await RuntimeComponentService.IsFreshAndValidAsync(
+            metadata, [definition], token, componentFolder: directory.Path));
+        Assert.False(await RuntimeComponentService.IsFreshAndValidAsync(
+            metadata, [definition], token, componentFolder: directory.Path, forceCheck: true));
+
+        string path = Path.Combine(directory.Path, definition.FileName);
+        using (FileStream file = File.OpenWrite(path))
+        {
+            file.Position = file.Length - 1;
+            file.WriteByte(255);
+        }
+
+        Assert.False(await RuntimeComponentService.TryReuseUnchangedAsync(
+            new GitHubAsset { Digest = metadata.Digest }, metadata, [definition], token, directory.Path));
+    }
+
+    [Fact]
+    public async Task FailedManifestReplacementRestoresOldExtractorAndStillAllowsDenoUpdate()
+    {
+        using TestDirectory staging = new();
+        using TestDirectory newYtDlp = new();
+        using TestDirectory newDeno = new();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        const string exe = "yt-dlp.exe", manifest = "yt-dlp.exe.json";
+        await WritePreparedUnitAsync(staging.Path, [exe], manifest, "old", token);
+        await WritePreparedUnitAsync(newYtDlp.Path, [exe], manifest, "new", token);
+
+        using (FileStream locked = File.Open(Path.Combine(staging.Path, manifest),
+            FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Exception? failure = Record.Exception(() =>
+                RuntimeComponentStore.ApplyPreparedFiles(newYtDlp.Path, staging.Path, [exe, manifest], token));
+            Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString());
+        }
+
+        await WritePreparedUnitAsync(newDeno.Path, ["deno.exe"], "deno.exe.json", "new", token);
+        RuntimeComponentStore.ApplyPreparedFiles(newDeno.Path, staging.Path, ["deno.exe", "deno.exe.json"], token);
+        Assert.Equal("old yt-dlp.exe", File.ReadAllText(Path.Combine(staging.Path, exe)));
+        Assert.Equal("new deno.exe", File.ReadAllText(Path.Combine(staging.Path, "deno.exe")));
+        await AssertUnitHashesAsync(staging.Path, manifest, token);
+        await AssertUnitHashesAsync(staging.Path, "deno.exe.json", token);
+    }
+
+    [Fact]
+    public async Task FailedBundleManifestLeavesTheOnlineFilesAndAllPreviousFfmpegFilesIntact()
+    {
+        using TestDirectory staging = new();
+        using TestDirectory prepared = new();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string[] bundle = ["ffmpeg.exe", "ffprobe.exe", "ffplay.exe"];
+        const string manifest = "ffmpeg-bundle.json";
+        await WritePreparedUnitAsync(staging.Path, ["yt-dlp.exe"], "yt-dlp.exe.json", "active", token);
+        await WritePreparedUnitAsync(staging.Path, bundle, manifest, "old", token);
+        await WritePreparedUnitAsync(prepared.Path, bundle, manifest, "new", token);
+
+        using (FileStream locked = File.Open(Path.Combine(staging.Path, manifest),
+            FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Exception? failure = Record.Exception(() =>
+                RuntimeComponentStore.ApplyPreparedFiles(prepared.Path, staging.Path, [.. bundle, manifest], token));
+            Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString());
+        }
+
+        foreach (string file in bundle)
+            Assert.Equal("old " + file, File.ReadAllText(Path.Combine(staging.Path, file)));
+        await AssertUnitHashesAsync(staging.Path, manifest, token);
+        await AssertUnitHashesAsync(staging.Path, "yt-dlp.exe.json", token);
+    }
+
+    [Fact]
+    public async Task UnwritableManifestDoesNotLeaveANewExecutableInStaging()
+    {
+        using TestDirectory staging = new();
+        using TestDirectory prepared = new();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        const string exe = "yt-dlp.exe", manifest = "yt-dlp.exe.json";
+        Directory.CreateDirectory(Path.Combine(staging.Path, manifest));
+        await WritePreparedUnitAsync(prepared.Path, [exe], manifest, "new", token);
+
+        Exception? failure = Record.Exception(() =>
+            RuntimeComponentStore.ApplyPreparedFiles(prepared.Path, staging.Path, [exe, manifest], token));
+
+        Assert.True(failure is IOException or UnauthorizedAccessException, failure?.ToString());
+        Assert.False(File.Exists(Path.Combine(staging.Path, exe)));
+    }
+
+    [Fact]
+    public void UnrunnableYtDlpAndCanceledPreparationAreRejected()
+    {
+        using TestDirectory prepared = new();
+        RuntimeComponentDefinition definition = new("yt-dlp.exe", "", "", RuntimeComponentDownloadKind.Direct);
+        CreateMetadata(prepared.Path, definition);
+        string executable = Path.Combine(prepared.Path, definition.FileName);
+        Assert.True(RuntimeComponentValidator.Validate(definition.FileName, executable).IsValid);
+        Assert.Throws<InvalidOperationException>(() =>
+            RuntimeComponentService.ValidateYtDlpVersion(executable, TestContext.Current.CancellationToken));
+        Assert.Throws<OperationCanceledException>(() =>
+            RuntimeComponentService.ValidateYtDlpVersion(executable, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task CanceledLockWaitCannotUpdateAndDoesNotPreventTheNextWriter()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using (await RuntimeComponentUpdateLock.AcquireAsync(token))
+        {
+            using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(token);
+            Task<RuntimeComponentUpdateLock> contender = RuntimeComponentUpdateLock.AcquireAsync(waiting.Token);
+            Assert.False(contender.IsCompleted);
+            waiting.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { using var ignored = await contender; });
+        }
+
+        using RuntimeComponentUpdateLock next = await RuntimeComponentUpdateLock.AcquireAsync(token);
+    }
+
+    [Fact]
+    public async Task CanceledStagingApplicationKeepsTheCompletePreviousUnit()
+    {
+        using TestDirectory staging = new();
+        using TestDirectory prepared = new();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        const string exe = "yt-dlp.exe", manifest = "yt-dlp.exe.json";
+        await WritePreparedUnitAsync(staging.Path, [exe], manifest, "old", token);
+        await WritePreparedUnitAsync(prepared.Path, [exe], manifest, "new", token);
+
+        Assert.Throws<OperationCanceledException>(() => RuntimeComponentStore.ApplyPreparedFiles(
+            prepared.Path, staging.Path, [exe, manifest], new CancellationToken(true)));
+        Assert.Equal("old yt-dlp.exe", File.ReadAllText(Path.Combine(staging.Path, exe)));
+        await AssertUnitHashesAsync(staging.Path, manifest, token);
+    }
+
+    static async Task WritePreparedUnitAsync(
+        string directory, string[] files, string manifest, string content, CancellationToken token)
+    {
+        Dictionary<string, string> digests = new();
+        foreach (string name in files)
+        {
+            string file = Path.Combine(directory, name);
+            File.WriteAllText(file, content + " " + name);
+            digests[name] = RuntimeComponentFileSystem.GetFileDigest(file);
+        }
+        await RuntimeComponentMetadataStore.SaveAsync(
+            Path.Combine(directory, manifest), new RuntimeComponentMetadata { FileDigests = digests }, token);
+    }
+
+    static async Task AssertUnitHashesAsync(string directory, string manifest, CancellationToken token)
+    {
+        RuntimeComponentMetadata? metadata = await RuntimeComponentMetadataStore.LoadAsync(
+            Path.Combine(directory, manifest), token);
+        Assert.NotNull(metadata?.FileDigests);
+        foreach ((string name, string digest) in metadata.FileDigests)
+            Assert.Equal(digest, RuntimeComponentFileSystem.GetFileDigest(Path.Combine(directory, name)));
     }
 
     [Fact]

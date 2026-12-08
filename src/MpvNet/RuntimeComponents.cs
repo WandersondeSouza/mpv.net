@@ -63,6 +63,9 @@ public static class RuntimeComponents
         return RuntimeComponentService.EnsureComponentsAsync(cancellationToken);
     }
 
+    internal static Task EnsureComponentsAsync(Action onlineComponentsReady, CancellationToken cancellationToken) =>
+        RuntimeComponentService.EnsureComponentsAsync(cancellationToken, onlineComponentsReady);
+
     public static string DiagnoseLibMpv()
     {
         LibMpvDiagnosticResult diagnostic = LibMpvDiagnostics.Run();
@@ -95,7 +98,7 @@ public static class RuntimeComponents
             {
                 ComponentResolutionResult result = ResolveComponent(name);
                 return $"{name}: source={result.Source}; path={result.ResolvedPath ?? "<unavailable>"}; " +
-                    $"valid={result.IsValid}; version={result.Version ?? "<unknown>"}; " +
+                    $"exists={result.Exists}; valid={result.IsValid}; version={result.Version ?? "<unknown>"}; " +
                     $"reason={result.DiagnosticMessage ?? "<none>"}";
             }));
 

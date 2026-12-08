@@ -121,6 +121,8 @@ public sealed class StreamingFailureDiagnosticsTests
     [Theory]
     [InlineData("ERROR: Sign in to confirm your age; cookies are required", StreamingFailureCategory.Authentication, false)]
     [InlineData("ERROR: Private video. Login required", StreamingFailureCategory.Authentication, false)]
+    [InlineData("ERROR: [vimeo] The web client only works when logged-in.", StreamingFailureCategory.Authentication, false)]
+    [InlineData("HTTP Error 403: Forbidden", StreamingFailureCategory.Http, false)]
     [InlineData("ERROR: Sign in to confirm you're not a bot. Use --cookies", StreamingFailureCategory.BotVerification, false)]
     [InlineData("ERROR: Sign in to confirm you’re not a bot. HTTP Error 403", StreamingFailureCategory.BotVerification, false)]
     [InlineData("Sign in to confirm you are not a bot", StreamingFailureCategory.BotVerification, false)]

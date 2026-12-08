@@ -180,7 +180,7 @@ public partial class MainPlayer
         string executableName = string.IsNullOrWhiteSpace(executablePath)
             ? "unresolved"
             : System.IO.Path.GetFileName(executablePath);
-        Log.Debug($"yt-dlp subprocess output. executable='{Log.SafeValue(executableName)}', stderrLength={standardError.Length}");
+        Log.Debug($"yt-dlp subprocess output. executable='{Log.SafeValue(executableName)}', pathReportedByHook='{Log.SafeValue(executablePath)}', stderrLength={standardError.Length}");
 
         string[] lines = StreamingFailureDiagnostics.FormatDiagnosticLines(standardError).ToArray();
         if (lines.Length == 0)

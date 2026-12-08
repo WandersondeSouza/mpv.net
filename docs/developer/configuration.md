@@ -151,9 +151,12 @@ resolvedor, mesmo quando `current` existe mas ainda está incompleto.
 
 As atualizações são preparadas em `staging`. Antes de promover os arquivos para
 `current`, o aplicativo valida HTTPS, host permitido, tamanho, SHA-256 publicado
-pelo GitHub, ZIP Slip e arquitetura PE x64. O conjunto FFmpeg é promovido junto
-com o manifesto `ffmpeg-bundle.json`, hashes individuais e fingerprints de
-tamanho e data de alteração.
+pelo GitHub, os caminhos do ZIP e a arquitetura PE x64. O yt-dlp validado
+também precisa responder a `--ignore-config --version` dentro de cinco segundos.
+Cada download prepara arquivos e manifesto no mesmo diretório temporário antes
+de aplicá-los ao staging. Uma falha na aplicação restaura a unidade anterior.
+Se a restauração falhar, o staging da fase é descartado. Os três executáveis do
+FFmpeg formam uma unidade com `ffmpeg-bundle.json`.
 
 Nas inicializações seguintes, um fingerprint inalterado evita reler o arquivo
 inteiro. Se o tamanho ou a data mudar, o aplicativo recalcula o SHA-256 completo
@@ -164,27 +167,24 @@ para o diagnóstico completo.
 
 Um mutex nomeado por usuário impede duas instâncias de alterarem o cache ao
 mesmo tempo. Uma thread dedicada o libera, e o bloqueio pode ser recuperado se
-uma instância terminar inesperadamente. Em caso de falha, a geração anterior é
-mantida. Os manifestos `yt-dlp.exe.json` e `deno.exe.json` ficam ao lado dos
-binários e registram versão/asset, hash, URL, data, tamanho, arquitetura e
-fingerprint.
+uma instância terminar inesperadamente. Os manifestos `yt-dlp.exe.json` e
+`deno.exe.json` ficam ao lado dos binários e registram nome do asset, tag da
+release, hash, URL, data, tamanho, arquitetura e fingerprint. Downloads novos
+do yt-dlp também gravam a versão retornada pelo próprio executável.
 
-O intervalo de atualização é de 20 dias a partir do download validado
-(`LastCheckedUtc`) ou da última confirmação de release inalterada
-(`LastReleaseCheckUtc`), o que for mais recente. Quando a release conserva
-o mesmo digest e o SHA-256 completo dos arquivos locais é válido, o bootstrap
-atualiza somente `LastReleaseCheckUtc`, sem baixar novamente nem alterar a
-data do último download.
+Na inicialização, o intervalo de consulta é de 24 horas para yt-dlp e 20 dias
+para Deno e FFmpeg. A contagem usa o download validado (`LastCheckedUtc`) ou a
+última confirmação de release inalterada (`LastReleaseCheckUtc`), o que for mais
+recente. Se o digest publicado for o mesmo e o SHA-256 local conferir, o
+bootstrap atualiza a data da consulta e registra a tag da release quando
+disponível. A data do último download permanece a mesma.
 
-Na primeira execução, `yt-dlp.exe` e `deno.exe` são baixados antes do ZIP do
-FFmpeg. As alterações compartilham uma geração de staging, promovida uma vez
-ao concluir o bootstrap. Se apenas o download do FFmpeg falhar, os componentes
-já validados podem ser promovidos; cancelar o bootstrap descarta a geração de
-staging e preserva a anterior. O bundle FFmpeg só é promovido depois que os
-três executáveis forem validados. O bootstrap
-começa em segundo plano após a exibição da janela e, quando termina, atualiza o
-`ytdl_hook-ytdl_path` para as próximas reproduções sem substituir uma configuração
-explícita do usuário.
+O bootstrap começa em segundo plano após a exibição da janela. Ele promove as
+atualizações de yt-dlp e Deno antes de consultar ou baixar o FFmpeg e então
+atualiza o caminho automático `ytdl_hook-ytdl_path` para os próximos itens.
+Configurações explícitas têm prioridade. Se o FFmpeg falhar ou for cancelado
+depois disso, a fase online já está ativa. Uma URL que depender de yt-dlp e for
+aberta antes dessa primeira promoção pode precisar ser aberta novamente.
 
 O download retomável usado pelo bootstrap tem limite total de duas horas,
 timeout de 60 segundos sem progresso e até três tentativas para falhas
@@ -204,8 +204,7 @@ se ambos forem válidos, prevalece o mais distante. Sem um prazo futuro válido,
 a pausa é de um minuto. Durante a pausa, novas consultas falham imediatamente
 sem acessar a rede nem manter o bootstrap esperando. Não há repetição
 automática ao expirar o prazo; uma nova solicitação pode consultar novamente.
-A pausa não é persistida entre execuções e não altera o cache de 20 dias nem
-a geração válida dos componentes.
+A pausa vale para o processo atual e a geração ativa continua disponível.
 
 Transferências parciais ficam em `Component\staging\downloads`, identificadas
 pela URL e pelo SHA-256 publicado. Cancelamento, timeout e falhas transitórias
@@ -219,8 +218,8 @@ Ao fechar o aplicativo, o bootstrap é cancelado e a saída aguarda a limpeza do
 staging da geração e a liberação do mutex. O cancelamento aparece apenas no
 diagnóstico (`Debug`).
 Timeout e falhas de transporte são registrados como erros, com limite e bytes
-recebidos quando aplicável. A geração válida anterior é preservada; componentes
-ausentes ou vencidos podem ser atualizados na próxima inicialização.
+recebidos quando aplicável. A fase em andamento conserva a geração ativa;
+componentes ausentes ou vencidos podem ser atualizados na próxima inicialização.
 
 O `yt-dlp.exe` vem do canal nightly oficial
 [`yt-dlp/yt-dlp-nightly-builds`](https://github.com/yt-dlp/yt-dlp-nightly-builds):
@@ -250,6 +249,12 @@ mpvnet.exe --diagnose-components
 ```
 
 O comando informa a origem, caminho absoluto, versão e resultado da validação.
+Use `mpvnet.com --update-yt-dlp` no terminal para consultar imediatamente a
+nightly oficial e atualizar apenas o yt-dlp gerenciado. Esse comando usa o
+mesmo mutex, a mesma verificação de integridade e o mesmo cache do bootstrap.
+Informa se atualizou, se a versão gerenciada já estava atual ou se houve
+falha. O executável retorna código 0 nos dois primeiros casos e 1 na falha.
+
 `mpvnet.com` continua podendo ser resolvido e verificado quando vem junto do
 pacote, mas não é baixado pelo bootstrap nem iniciado pelo frontend, pois não há
 consumidor de runtime que justifique sua execução.

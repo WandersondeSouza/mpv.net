@@ -337,6 +337,8 @@ frontend só acrescenta a opção local
 intenção explícita de coleção por meio de um parâmetro `list=` em host legítimo
 do YouTube. A URL original, inclusive `v=`, `index=`, parâmetros desconhecidos
 e fragmento, permanece intacta no `loadfile` direto ou na entrada da M3U preparada.
+Se houver `ytdl-raw-options` ou `ytdl-raw-options-append` explícito, o frontend
+preserva essas opções e a expansão depende do `yes-playlist` definido pelo usuário.
 
 Com `yes-playlist`, o hook nativo recebe o
 JSON plano do yt-dlp, cria a playlist do mpv e sua implementação atual compara
@@ -363,6 +365,11 @@ dispensa a interface gráfica e não inicia downloads. As sondagens têm prazo
 comum para a saída do processo e as leituras de `stdout` e `stderr`.
 Se o prazo expirar, o diagnóstico cancela as leituras, tenta encerrar a árvore
 do processo e descarta os leitores.
+O relatório mostra o candidato resolvido e distingue executável ausente,
+arquivo inválido, falha da sondagem de versão e runtime que exige ativação
+explícita. A capacidade de EJS é estimada localmente sem consultar um vídeo.
+O log de depuração da reprodução usa o caminho efetivo informado pelo hook
+quando disponível.
 
 O bootstrap usa o yt-dlp nightly oficial para Windows x64, com scripts EJS,
 e disponibiliza Deno no `PATH` do processo. As versões mínimas
@@ -389,6 +396,8 @@ timeout, HTTP, autenticação, verificação antibot, conteúdo indisponível, r
 JavaScript/EJS, PO Token, impersonation, TLS, protocolo, demuxer e playlist;
 sem evidência, permanece `Unknown`. Queries de URL e valores de cookies,
 Authorization, sessão, assinatura e token são removidos antes desse resumo.
+Uma mensagem explícita de login do Vimeo é classificada como autenticação.
+Um HTTP 403 isolado fica na categoria HTTP.
 Quando não existe reconexão pendente, a categoria também seleciona uma mensagem
 OSD curta por chave gettext. Todos os catálogos distribuídos possuem as mesmas
 chaves; detalhes e ações sugeridas continuam apenas no log técnico sanitizado.

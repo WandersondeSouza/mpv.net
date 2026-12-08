@@ -144,7 +144,8 @@ public static partial class StreamingFailureDiagnostics
             return Result(StreamingFailureCategory.BrowserImpersonation, "yt-dlp optional impersonation", safeMessage,
                 "Check whether the extractor explicitly requires an available impersonation target.", false, 90);
 
-        if (ContainsAny(text, "private video", "login required", "sign in to confirm", "cookies are required", "authentication required", "http error 401", "http error 403"))
+        if (ContainsAny(text, "private video", "login required", "sign in to confirm", "cookies are required",
+            "authentication required", "only works when logged-in", "only works when logged in", "http error 401"))
             return Result(StreamingFailureCategory.Authentication, "yt-dlp/source service", safeMessage,
                 "Use an authorized yt-dlp cookie/provider configuration outside MPV.NET when access is legitimate.", false, 85);
 

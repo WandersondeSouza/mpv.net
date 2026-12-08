@@ -45,18 +45,25 @@ internal sealed record RuntimeComponentDefinition(
 
 internal sealed record StagedRuntimeComponent(string Path, string? Digest);
 
-internal sealed record DownloadedRuntimeAsset(string Path, string Digest, string SourceUrl, long FileSize, string AssetName);
+internal sealed record DownloadedRuntimeAsset(
+    string Path, string Digest, string SourceUrl, long FileSize, string AssetName, string? ReleaseTag);
 
 internal sealed record RuntimeComponentFileFingerprint(long Length, long LastWriteTimeUtcTicks);
 
 internal sealed class GitHubRelease
 {
+    [JsonPropertyName("tag_name")]
+    public string? Tag { get; set; }
+
     [JsonPropertyName("assets"), JsonRequired]
     public GitHubAsset[] Assets { get; set; } = [];
 }
 
 internal sealed class GitHubAsset
 {
+    [JsonIgnore]
+    public string? ReleaseTag { get; set; }
+
     [JsonPropertyName("name")]
     public string? Name { get; set; }
 
@@ -74,6 +81,8 @@ internal sealed class RuntimeComponentMetadata
 {
     public string? Component { get; set; }
     public string? Version { get; set; }
+    public string? ReleaseTag { get; set; }
+    public string? ExecutableVersion { get; set; }
     public string? Digest { get; set; }
     public string? SourceUrl { get; set; }
     public DateTimeOffset LastCheckedUtc { get; set; }

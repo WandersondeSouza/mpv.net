@@ -104,6 +104,9 @@ internal sealed class RuntimeComponentUpdateLock : IDisposable
     }
 }
 
+internal sealed class RuntimeComponentStagingException(Exception applyError, Exception rollbackError)
+    : IOException("Could not restore the staged runtime component files.", new AggregateException(applyError, rollbackError));
+
 internal static class RuntimeComponentStore
 {
     const int PromotionAttempts = 3;
@@ -118,12 +121,17 @@ internal static class RuntimeComponentStore
         Log.Debug("Recovered the previous runtime component generation after an interrupted promotion.");
     }
 
+    public static string CreateStagingDirectory()
+    {
+        string staging = Path.Combine(RuntimeComponentPaths.TempFolder, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        return staging;
+    }
+
     public static string CreateStagingSnapshot(CancellationToken cancellationToken)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
-        Directory.CreateDirectory(RuntimeComponentPaths.TempFolder);
-        string staging = Path.Combine(RuntimeComponentPaths.TempFolder, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(staging);
+        string staging = CreateStagingDirectory();
 
         try
         {
@@ -144,6 +152,50 @@ internal static class RuntimeComponentStore
         catch
         {
             RuntimeComponentFileSystem.DeleteIfExists(staging);
+            throw;
+        }
+    }
+
+    internal static void ApplyPreparedFiles(
+        string preparedDirectory, string stagingDirectory, IReadOnlyList<string> names,
+        CancellationToken cancellationToken)
+    {
+        string backupDirectory = Path.Combine(preparedDirectory, "backup");
+        Directory.CreateDirectory(backupDirectory);
+        List<string> backedUp = [];
+        List<string> installed = [];
+        try
+        {
+            foreach (string name in names)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string target = Path.Combine(stagingDirectory, name);
+                if (File.Exists(target))
+                {
+                    File.Move(target, Path.Combine(backupDirectory, name));
+                    backedUp.Add(name);
+                }
+
+                File.Move(Path.Combine(preparedDirectory, name), target);
+                installed.Add(name);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (Exception applyError)
+        {
+            try
+            {
+                foreach (string name in installed)
+                    File.Delete(Path.Combine(stagingDirectory, name));
+                foreach (string name in backedUp)
+                    File.Move(Path.Combine(backupDirectory, name), Path.Combine(stagingDirectory, name));
+            }
+            catch (Exception rollbackError)
+            {
+                throw new RuntimeComponentStagingException(applyError, rollbackError);
+            }
+
             throw;
         }
     }

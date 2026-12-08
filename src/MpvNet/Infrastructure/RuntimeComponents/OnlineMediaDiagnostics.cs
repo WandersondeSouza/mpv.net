@@ -36,25 +36,24 @@ internal static partial class OnlineMediaDiagnostics
         ComponentResolutionResult ffplay = RuntimeComponents.ResolveComponent("ffplay.exe");
         ComponentResolutionResult ffprobe = RuntimeComponents.ResolveComponent("ffprobe.exe");
         ComponentResolutionResult deno = RuntimeComponents.ResolveComponent("deno.exe");
-        ExecutableProbeResult ytDlpVersion = ProbeResolved(ytDlp, "--version");
+        ExecutableProbeResult ytDlpVersion = ProbeResolved(ytDlp, "--ignore-config", "--version");
         ExecutableProbeResult ffmpegVersion = ProbeResolved(ffmpeg, "-version");
         ExecutableProbeResult ffplayVersion = ProbeResolved(ffplay, "-version");
         ExecutableProbeResult ffprobeVersion = ProbeResolved(ffprobe, "-version");
         JavaScriptRuntimeCapability[] runtimes = JavaScriptRuntimes
             .Select(runtime => ProbeJavaScriptRuntime(runtime, deno)).ToArray();
         JavaScriptRuntimeCapability? preferredRuntime = SelectPreferredRuntime(runtimes);
-        ExecutableProbeResult impersonation = ProbeResolved(ytDlp, "--list-impersonate-targets");
+        ExecutableProbeResult impersonation = ProbeResolved(ytDlp, "--ignore-config", "--list-impersonate-targets");
         bool impersonationAvailable = impersonation.Succeeded &&
             impersonation.Output.Contains("curl_cffi", StringComparison.OrdinalIgnoreCase);
 
-        string ejsCapability = preferredRuntime is null
-            ? "limited: no compatible JavaScript runtime detected"
-            : $"available through yt-dlp with {preferredRuntime.Name} {preferredRuntime.Version}";
+        string? version = ReadYtDlpVersion(ytDlpVersion);
+        string ejsCapability = DescribeEjsCapability(ytDlp, version, preferredRuntime);
 
         return string.Join(Environment.NewLine, new string[]
         {
             "Online media capability chain:",
-            $"yt-dlp executable: version={FirstLineOrUnavailable(ytDlpVersion)}; path={ytDlp.ResolvedPath ?? "<unavailable>"}; source={ytDlp.Source}",
+            $"yt-dlp resolved candidate: version={version ?? "<unavailable>"}; path={ytDlp.ResolvedPath ?? "<unavailable>"}; source={ytDlp.Source}",
             $"FFmpeg executable: version={FirstLineOrUnavailable(ffmpegVersion)}; path={ffmpeg.ResolvedPath ?? "<unavailable>"}; source={ffmpeg.Source}",
             $"FFplay executable: version={FirstLineOrUnavailable(ffplayVersion)}; path={ffplay.ResolvedPath ?? "<unavailable>"}; source={ffplay.Source}",
             $"FFprobe executable: version={FirstLineOrUnavailable(ffprobeVersion)}; path={ffprobe.ResolvedPath ?? "<unavailable>"}; source={ffprobe.Source}",
@@ -63,6 +62,30 @@ internal static partial class OnlineMediaDiagnostics
             $"Browser impersonation: {(impersonationAvailable ? "available (optional curl_cffi targets detected)" : "unavailable or not reported")}",
             "PO Token: external provider/configuration only; tokens, cookies, authorization headers and signed URL queries are not collected by this diagnostic"
         });
+    }
+
+    internal static string DescribeEjsCapability(
+        ComponentResolutionResult ytDlp, string? version, JavaScriptRuntimeCapability? preferredRuntime)
+    {
+        if (!ytDlp.IsValid)
+            return ytDlp.Exists ? "unavailable: yt-dlp candidate is invalid" : "unavailable: yt-dlp was not found";
+        if (version is null)
+            return "unverified: yt-dlp did not report a valid version";
+        if (preferredRuntime is null)
+            return "limited: no compatible JavaScript runtime detected";
+
+        return preferredRuntime.EnabledByDefault
+            ? $"estimated: yt-dlp and compatible {preferredRuntime.Name} detected; EJS execution was not tested"
+            : $"requires explicit yt-dlp configuration: compatible {preferredRuntime.Name} detected";
+    }
+
+    internal static string? ReadYtDlpVersion(ExecutableProbeResult probe)
+    {
+        if (!probe.Succeeded)
+            return null;
+
+        string firstLine = probe.Output.Split(['\r', '\n'], 2)[0].Trim();
+        return YtDlpVersionPattern().IsMatch(firstLine) ? firstLine : null;
     }
 
     internal static JavaScriptRuntimeCapability? SelectPreferredRuntime(IEnumerable<JavaScriptRuntimeCapability> runtimes)
@@ -103,8 +126,13 @@ internal static partial class OnlineMediaDiagnostics
             ? Probe(component.ResolvedPath, arguments)
             : new(false, null, "", component.DiagnosticMessage ?? "component unavailable");
 
-    internal static ExecutableProbeResult Probe(string executable, params string[] arguments)
+    internal static ExecutableProbeResult Probe(string executable, params string[] arguments) =>
+        Probe(executable, CancellationToken.None, arguments);
+
+    internal static ExecutableProbeResult Probe(
+        string executable, CancellationToken cancellationToken, params string[] arguments)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using Process process = new()
@@ -127,7 +155,8 @@ internal static partial class OnlineMediaDiagnostics
 
             using StreamReader outputReader = process.StandardOutput;
             using StreamReader errorReader = process.StandardError;
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
             Task<string> stdout = outputReader.ReadToEndAsync(timeout.Token);
             Task<string> stderr = errorReader.ReadToEndAsync(timeout.Token);
 
@@ -152,6 +181,7 @@ internal static partial class OnlineMediaDiagnostics
                     failure += $"; process termination failed: {terminationError.Message}";
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 return new(true, null, "", failure);
             }
 
@@ -184,4 +214,7 @@ internal static partial class OnlineMediaDiagnostics
 
     [GeneratedRegex(@"\d+(?:[.-]\d+){1,3}", RegexOptions.CultureInvariant)]
     private static partial Regex VersionPattern();
+
+    [GeneratedRegex(@"\A[0-9]+\.[0-9]+[A-Za-z0-9.+-]{0,55}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex YtDlpVersionPattern();
 }

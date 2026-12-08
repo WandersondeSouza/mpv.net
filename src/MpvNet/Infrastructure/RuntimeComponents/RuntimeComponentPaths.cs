@@ -74,11 +74,13 @@ internal static class RuntimeComponentPathResolver
         if (!bundledLibrary)
             candidates.Add((Path.Combine(applicationDirectory, fileName), ComponentSource.ApplicationDirectory));
 
+        ComponentResolutionResult? rejected = null;
         foreach ((string path, ComponentSource source) in candidates)
         {
             ComponentResolutionResult? result = TryResolveCandidate(fileName, path, source);
-            if (result is not null)
+            if (result is { IsValid: true })
                 return result;
+            rejected ??= result;
         }
 
         foreach (string rawDirectory in pathEntries)
@@ -89,11 +91,12 @@ internal static class RuntimeComponentPathResolver
             string path = Path.Combine(directory, fileName);
 
             ComponentResolutionResult? result = TryResolveCandidate(fileName, path, ComponentSource.EnvironmentPath);
-            if (result is not null)
+            if (result is { IsValid: true })
                 return result;
+            rejected ??= result;
         }
 
-        return new ComponentResolutionResult(
+        return rejected ?? new ComponentResolutionResult(
             fileName,
             null,
             ComponentSource.None,
@@ -101,7 +104,7 @@ internal static class RuntimeComponentPathResolver
             false,
             null,
             null,
-            "No valid component file was found in the component cache, application directory, or PATH.");
+            "Component file was not found in the component cache, application directory, or PATH.");
     }
 
     public static string? ResolveFromWindowsPath(string fileName)
@@ -119,7 +122,7 @@ internal static class RuntimeComponentPathResolver
                 fileName,
                 Path.Combine(directory, fileName),
                 ComponentSource.EnvironmentPath);
-            if (candidate is not null)
+            if (candidate is { IsValid: true })
                 return candidate.ResolvedPath;
         }
 
@@ -135,7 +138,8 @@ internal static class RuntimeComponentPathResolver
         if (!validation.IsValid)
         {
             Log.Debug($"Runtime component candidate rejected. file='{fileName}', source={source}, path='{Log.SafeValue(candidate)}', reason='{Log.SafeValue(validation.DiagnosticMessage)}'");
-            return null;
+            return new ComponentResolutionResult(
+                fileName, null, ComponentSource.None, true, false, null, null, validation.DiagnosticMessage);
         }
 
         string fullPath = Path.GetFullPath(candidate);

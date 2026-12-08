@@ -20,9 +20,15 @@ static class Program
     [STAThread]
     static void Main()
     {
+        string[] args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (args is ["--update-yt-dlp"])
+        {
+            Environment.ExitCode = UpdateYtDlpFromCommandLine();
+            return;
+        }
+
         try
         {
-            string[] args = Environment.GetCommandLineArgs().Skip(1).ToArray();
             if (args.Contains("--diagnose-paths"))
             {
                 if (App.IsTerminalAttached)
@@ -276,14 +282,48 @@ static class Program
     {
         Log.Debug("Starting runtime component bootstrap in background.");
         _componentBootstrapTask = BackgroundTaskRunner.RunAsync(
-            async cancellationToken =>
-            {
-                await RuntimeComponents.EnsureComponentsAsync(cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                RuntimeComponents.EnsureComponentsFolderOnPath();
-                Player.RefreshYtDlpPathAfterComponentBootstrap();
-            },
+            cancellationToken => RuntimeComponents.EnsureComponentsAsync(
+                () =>
+                {
+                    RuntimeComponents.EnsureComponentsFolderOnPath();
+                    Player.RefreshYtDlpPathAfterComponentBootstrap();
+                },
+                cancellationToken),
             _applicationCancellation.Token,
             ex => Log.Error(ex, "Component bootstrap failed."));
+    }
+
+    static int UpdateYtDlpFromCommandLine()
+    {
+        if (App.IsTerminalAttached)
+            WinApi.AttachConsole(-1 /*ATTACH_PARENT_PROCESS*/);
+
+        try
+        {
+            using CancellationTokenSource cancellation = new();
+            ConsoleCancelEventHandler onCancel = (_, args) =>
+            {
+                args.Cancel = true;
+                cancellation.Cancel();
+            };
+            Console.CancelKeyPress += onCancel;
+            try
+            {
+                bool updated = RuntimeComponentService.UpdateYtDlpAsync(cancellation.Token).GetAwaiter().GetResult();
+                Console.WriteLine(updated ? "Managed yt-dlp updated." : "Managed yt-dlp is already current.");
+                return 0;
+            }
+            finally
+            {
+                Console.CancelKeyPress -= onCancel;
+            }
+        }
+        catch (Exception ex)
+        {
+            string message = StreamingFailureDiagnostics.SanitizeMessage(ex.Message);
+            Log.Error($"Manual yt-dlp update failed: {message}");
+            Console.Error.WriteLine($"Managed yt-dlp update failed: {message}");
+            return 1;
+        }
     }
 }
