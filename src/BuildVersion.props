@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <MpvNetVersion>7.1.44.0</MpvNetVersion>
-    <MpvNetStoreVersion>7.1.43.0</MpvNetStoreVersion>
+    <MpvNetVersion>7.1.47.0</MpvNetVersion>
+    <MpvNetStoreVersion>7.1.47.0</MpvNetStoreVersion>
   </PropertyGroup>
 </Project>
