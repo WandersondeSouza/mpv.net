@@ -7,10 +7,15 @@
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 	</PropertyGroup>
 
-	<ItemGroup>
+	<ItemGroup Condition="'$(MpvNetNuGetVersion)' == ''">
 		<ProjectReference Include="..\..\MpvNet\MpvNet.csproj">
 			<Private>False</Private>
 		</ProjectReference>
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(MpvNetNuGetVersion)' != ''">
+		<PackageVersion Include="WandersondeSouza.MpvNet" Version="[$(MpvNetNuGetVersion)]" />
+		<PackageReference Include="WandersondeSouza.MpvNet" ExcludeAssets="runtime" />
 	</ItemGroup>
 
 </Project>

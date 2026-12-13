@@ -370,8 +370,6 @@ Depois de gerar um pacote dual, execute a revisão manual com seleção automát
 
 O workflow manual `.github/workflows/release-packages.yml` executa esse mesmo script no GitHub Actions. Ele sempre publica os pacotes como artefato do workflow e, quando executado com `create_release=true`, também cria a Release no repositório. O workflow roda `validate-native-dependencies.ps1` antes do upload dos artefatos. Pacotes de diagnóstico com `enable_file_logging=true` só podem ser gerados como artefato do workflow; o workflow bloqueia a combinacao `create_release=true` e `enable_file_logging=true`.
 
-Este fork não publica um pacote NuGet/container no GitHub Packages por enquanto; os pacotes de distribuição do aplicativo são assets de GitHub Releases e artefatos do workflow.
-
 Para criar e publicar uma release emergencial a partir do branch atual:
 
 ```powershell
@@ -388,6 +386,24 @@ Esse script exige árvore Git limpa e atualiza os arquivos de versão antes do
 commit. Ele não substitui a revisão das notas da release, da interface e da
 compatibilidade. Como publica assets no GitHub, não aceita
 `-EnableFileLogging`; gere pacotes de diagnóstico separadamente, sem publicação.
+
+## Pacote NuGet para extensões .NET
+
+Abra o [workflow NuGet package](https://github.com/WandersondeSouza/mpv.net/actions/workflows/nuget-package.yml)
+em **Actions** e selecione **Run workflow**. Ele gera
+`WandersondeSouza.MpvNet` para extensões do player no Windows x64 e compila o
+projeto `ExampleExtension` usando o `.nupkg` recém-gerado em um feed local. A
+extensão usa a `libmpvnet.dll` fornecida pelo player em execução. O workflow
+disponibiliza o `.nupkg` validado no artefato `mpvnet-nuget`.
+
+O pacote usa `MpvNetVersion` de [`BuildVersion.props`](../../src/BuildVersion.props).
+O NuGet omite a quarta parte quando ela é zero, como em `7.1.47.0` → `7.1.47`.
+
+Marque `publish_package` para enviar o mesmo artefato ao GitHub Packages após a
+validação. A opção vem desmarcada e o job de publicação usa `GITHUB_TOKEN`.
+A primeira publicação cria um pacote privado. Para consumir o pacote, autentique
+o cliente no [feed NuGet do GitHub Packages](https://nuget.pkg.github.com/WandersondeSouza/index.json)
+conforme a [documentação do registro NuGet no GitHub](https://docs.github.com/pt/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry).
 
 ## Versão
 

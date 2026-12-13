@@ -1,0 +1,107 @@
+name: NuGet package
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_package:
+        description: Publish the validated package to GitHub Packages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pack and compile the example extension
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $project = 'src/MpvNet/MpvNet.csproj'
+          $validation = Join-Path $env:RUNNER_TEMP 'mpvnet-nuget'
+          $feed = Join-Path $validation 'feed'
+          $version = dotnet msbuild $project -getProperty:PackageVersion
+          if (-not $version) {
+            throw 'The project did not resolve a NuGet package version.'
+          }
+
+          dotnet pack $project -c Release --output $feed
+
+          $config = Join-Path $validation 'NuGet.Config'
+          @'
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="feed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local">
+                <package pattern="WandersondeSouza.MpvNet" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          '@ | Set-Content -LiteralPath $config
+
+          $extension = 'src/MpvNet.Extension/ExampleExtension/ExampleExtension.csproj'
+          $extensionArtifacts = Join-Path $validation 'extension'
+          $packages = Join-Path $validation 'packages'
+          $buildProperties = @(
+            "-p:MpvNetNuGetVersion=$version"
+            "-p:RestoreConfigFile=$config"
+            "-p:RestorePackagesPath=$packages"
+          )
+          dotnet build $extension -c Release --artifacts-path $extensionArtifacts @buildProperties
+
+          $extensionBin = Join-Path $extensionArtifacts 'bin/ExampleExtension'
+          if (Get-ChildItem -LiteralPath $extensionBin -Recurse -Filter 'libmpvnet.dll') {
+            throw 'The extension output must use the host copy of libmpvnet.dll.'
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mpvnet-nuget
+          path: ${{ runner.temp }}/mpvnet-nuget/feed/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish_package
+    needs: pack
+    runs-on: windows-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+          source-url: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+        env:
+          NUGET_AUTH_TOKEN: ${{ github.token }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: mpvnet-nuget
+          path: ${{ runner.temp }}/mpvnet-nuget
+
+      - name: Push to GitHub Packages
+        shell: pwsh
+        run: |
+          $package = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'mpvnet-nuget') -File -Filter '*.nupkg')
+          if ($package.Count -ne 1) {
+            throw "Expected one NuGet package. Found $($package.Count)."
+          }
+
+          dotnet nuget push $package[0].FullName

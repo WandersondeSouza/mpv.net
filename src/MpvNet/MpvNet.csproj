@@ -1,13 +1,20 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+	<Import Project="..\BuildVersion.props" />
+
 	<PropertyGroup>
 		<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
 		<AssemblyName>libmpvnet</AssemblyName>
 		<RootNamespace>MpvNet</RootNamespace>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<PackageId>WandersondeSouza.MpvNet</PackageId>
+		<PackageVersion>$(MpvNetVersion)</PackageVersion>
+		<PackageDescription>Managed library for building .NET extensions for MPV.NET Media Player on Windows x64.</PackageDescription>
+		<PackageLicenseFile>License.txt</PackageLicenseFile>
 	</PropertyGroup>
 
 	<ItemGroup>
+		<None Include="..\..\License.txt" Pack="true" PackagePath="" />
 		<None Include="..\..\docs\manual.md" Link="Docs\manual.md" />
 		<None Include="..\..\README.md" Link="Docs\README.md" />
 	</ItemGroup>
