@@ -47,37 +47,26 @@ public partial class MainForm
         return string.Join(" > ", parts);
     }
 
-    void AddTrackMenuItems(WpfControls.MenuItem parent, IEnumerable<MediaTrack> tracks, string propertyName, string selectedId)
+    void AddTrackMenuItems(WpfControls.MenuItem parent, TrackSnapshot snapshot, IEnumerable<TrackItem> tracks, string propertyName, string selectedId)
     {
-        foreach (MediaTrack track in tracks)
+        foreach (TrackItem track in tracks)
         {
             var menuItem = CreateTrackMenuItem(track);
-            menuItem.Click += (sender, args) => Player.CommandV("set", propertyName, track.ID.ToString());
+            menuItem.Click += (sender, args) => Player.TrySelectTrack(snapshot, propertyName, track.ID);
             menuItem.IsChecked = selectedId == track.ID.ToString();
             parent.Items.Add(menuItem);
         }
     }
 
-    void AddNoSubtitlesMenuItem(WpfControls.MenuItem parent)
+    void AddNoSubtitlesMenuItem(WpfControls.MenuItem parent, TrackSnapshot snapshot)
     {
         var menuItem = new WpfControls.MenuItem() { Header = "S: " + _("No subtitles") };
-        menuItem.Click += (sender, args) => Player.CommandV("set", "sid", "no");
+        menuItem.Click += (sender, args) => Player.TrySelectTrack(snapshot, "sid", 0);
         menuItem.IsChecked = Player.SID == "no";
         parent.Items.Add(menuItem);
     }
 
-    void AddEditionMenuItems(WpfControls.MenuItem parent, IEnumerable<MediaTrack> tracks)
-    {
-        foreach (MediaTrack track in tracks)
-        {
-            var menuItem = CreateTrackMenuItem(track);
-            menuItem.Click += (sender, args) => Player.CommandV("set", "edition", track.ID.ToString());
-            menuItem.IsChecked = Player.Edition == track.ID;
-            parent.Items.Add(menuItem);
-        }
-    }
-
-    static WpfControls.MenuItem CreateTrackMenuItem(MediaTrack track) =>
+    static WpfControls.MenuItem CreateTrackMenuItem(TrackItem track) =>
         new() { Header = track.Text.Replace("_", "__") };
 
     public WpfControls.MenuItem? FindMenuItem(string text, string text2 = "") {

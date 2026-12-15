@@ -167,21 +167,7 @@ public partial class MainPlayer : MpvClient
         return name;
     }
 
-    public void UpdateTracks()
-    {
-        string path = GetPropertyString("path");
-
-        if (!path.ToLowerEx().StartsWithEx("bd://"))
-            lock (BluRayTitles)
-                BluRayTitles.Clear();
-
-        lock (MediaTracksLock)
-        {
-            MediaTracks = GetSafeTracks(path);
-        }
-    }
-
-    public List<MediaTrack> GetSafeTracks(string path)
+    List<MediaTrack>? TryGetMediaInfoTracks(string path)
     {
         if (CanUseMediaInfo(path))
         {
@@ -195,9 +181,14 @@ public partial class MainPlayer : MpvClient
             }
         }
 
+        return null;
+    }
+
+    public List<MediaTrack> GetSafeTracks(string path)
+    {
         try
         {
-            return GetTracks();
+            return TryGetMediaInfoTracks(path) ?? GetTracks();
         }
         catch (Exception ex)
         {
@@ -294,48 +285,21 @@ public partial class MainPlayer : MpvClient
         return chapters;
     }
 
-    public void UpdateExternalTracks()
-    {
-        try
-        {
-            int trackListTrackCount = GetPropertyInt("track-list/count");
-            int editionCount = GetPropertyInt("edition-list/count");
-            int count = MediaTracks.Where(i => i.Type != "g").Count();
-
-            lock (MediaTracksLock)
-            {
-                if (count != (trackListTrackCount + editionCount))
-                {
-                    MediaTracks = MediaTracks.Where(i => !i.External).ToList();
-                    MediaTracks.AddRange(GetSafeMpvTracks(false));
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            LogNonBlockingMetadataFailure("mpv external track scan", Path, ex);
-        }
-    }
-
     readonly Regex _leadingTitleSeparatorRegex = new(@"^[\._\-]", RegexOptions.Compiled);
 
     public List<MediaTrack> GetTracks(bool includeInternal = true, bool includeExternal = true)
     {
         List<MediaTrack> tracks = new List<MediaTrack>();
 
-        int trackCount = GetPropertyInt("track-list/count");
-
-        for (int i = 0; i < trackCount; i++)
+        string filename = GetPropertyString("filename/no-ext");
+        foreach (var source in ReadTrackList())
         {
-            bool external = GetPropertyBool($"track-list/{i}/external", false);
-
+            bool external = source.External;
             if ((external && !includeExternal) || (!external && !includeInternal))
                 continue;
 
-            string type = GetPropertyString($"track-list/{i}/type");
-            string filename = GetPropertyString($"filename/no-ext");
-            string title = GetPropertyString($"track-list/{i}/title");
-
+            string type = source.Type;
+            string title = source.Title;
             if (!string.IsNullOrEmpty(filename))
                 title = title.Replace(filename, "");
 
@@ -343,47 +307,48 @@ public partial class MainPlayer : MpvClient
 
             if (type == "video")
             {
-                string codec = GetPropertyString($"track-list/{i}/codec").ToUpperEx();
+                string codec = source.Codec.ToUpperEx();
                 if (codec == "MPEG2VIDEO")
                     codec = "MPEG2";
                 else if (codec == "DVVIDEO")
                     codec = "DV";
                 MediaTrack track = new MediaTrack();
                 MediaTrackText.AddMpvValue(track, codec);
-                MediaTrackText.AddMpvValue(track, GetPropertyString($"track-list/{i}/demux-w") + "x" + GetPropertyString($"track-list/{i}/demux-h"));
-                MediaTrackText.AddMpvValue(track, GetPropertyString($"track-list/{i}/demux-fps").Replace(".000000", "") + " FPS");
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/default", false) ? _("Default") : null);
+                MediaTrackText.AddMpvValue(track, source.Width + "x" + source.Height);
+                MediaTrackText.AddMpvValue(track, source.Fps.Replace(".000000", "") + " FPS");
+                MediaTrackText.AddMpvValue(track, source.Default ? _("Default") : null);
                 track.Text = "V: " + track.Text.Trim(' ', ',');
                 track.Type = "v";
-                track.ID = GetPropertyInt($"track-list/{i}/id");
+                track.External = external;
+                track.ID = source.Id;
                 tracks.Add(track);
             }
             else if (type == "audio")
             {
-                string codec = GetPropertyString($"track-list/{i}/codec").ToUpperEx();
-                string language = GetPropertyString($"track-list/{i}/lang");
+                string codec = source.Codec.ToUpperEx();
+                string language = source.Language;
                 if (codec.Contains("PCM"))
                     codec = "PCM";
                 MediaTrack track = new MediaTrack();
                 track.Language = language;
                 MediaTrackText.AddMpvValue(track, GetLanguage(language));
                 MediaTrackText.AddMpvValue(track, codec);
-                MediaTrackText.AddMpvValue(track, GetPropertyInt($"track-list/{i}/audio-channels") + " ch");
-                MediaTrackText.AddMpvValue(track, GetPropertyInt($"track-list/{i}/demux-samplerate") / 1000 + " kHz");
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/forced", false) ? _("Forced") : null);
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/default", false) ? _("Default") : null);
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/external", false) ? _("External") : null);
+                MediaTrackText.AddMpvValue(track, source.Channels + " ch");
+                MediaTrackText.AddMpvValue(track, source.SampleRate / 1000 + " kHz");
+                MediaTrackText.AddMpvValue(track, source.Forced ? _("Forced") : null);
+                MediaTrackText.AddMpvValue(track, source.Default ? _("Default") : null);
+                MediaTrackText.AddMpvValue(track, source.External ? _("External") : null);
                 MediaTrackText.AddMpvValue(track, title);
                 track.Text = "A: " + track.Text.Trim(' ', ',');
                 track.Type = "a";
-                track.ID = GetPropertyInt($"track-list/{i}/id");
+                track.ID = source.Id;
                 track.External = external;
                 tracks.Add(track);
             }
             else if (type == "sub")
             {
-                string codec = GetPropertyString($"track-list/{i}/codec").ToUpperEx();
-                string language = GetPropertyString($"track-list/{i}/lang");
+                string codec = source.Codec.ToUpperEx();
+                string language = source.Language;
                 if (codec.Contains("PGS"))
                     codec = "PGS";
                 else if (codec == "SUBRIP")
@@ -398,42 +363,22 @@ public partial class MainPlayer : MpvClient
                 track.Language = language;
                 MediaTrackText.AddMpvValue(track, GetLanguage(language));
                 MediaTrackText.AddMpvValue(track, codec);
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/forced", false) ? _("Forced") : null);
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/default", false) ? _("Default") : null);
-                MediaTrackText.AddMpvValue(track, GetPropertyBool($"track-list/{i}/external", false) ? _("External") : null);
+                MediaTrackText.AddMpvValue(track, source.Forced ? _("Forced") : null);
+                MediaTrackText.AddMpvValue(track, source.Default ? _("Default") : null);
+                MediaTrackText.AddMpvValue(track, source.External ? _("External") : null);
                 MediaTrackText.AddMpvValue(track, title);
                 track.Text = "S: " + track.Text.Trim(' ', ',');
                 track.Type = "s";
-                track.ID = GetPropertyInt($"track-list/{i}/id");
+                track.ID = source.Id;
                 track.External = external;
                 tracks.Add(track);
             }
         }
 
         if (includeInternal)
-        {
-            int editionCount = GetPropertyInt("edition-list/count");
-
-            for (int i = 0; i < editionCount; i++)
-            {
-                string title = GetPropertyString($"edition-list/{i}/title");
-
-                if (string.IsNullOrEmpty(title))
-                    title = _("Edition") + " " + i;
-
-                MediaTrack track = new MediaTrack
-                {
-                    Text = "E: " + title,
-                    Type = "e",
-                    ID = i
-                };
-
-                tracks.Add(track);
-            }
-        }
+            AddEditions(tracks);
 
         return tracks;
-
     }
 
     List<MediaTrack> GetSafeMpvTracks(bool includeInternal = true, bool includeExternal = true)
@@ -658,6 +603,12 @@ public partial class MainPlayer : MpvClient
             }
         }
 
+        AddEditions(tracks);
+        return tracks;
+    }
+
+    void AddEditions(List<MediaTrack> tracks)
+    {
         int editionCount = GetPropertyInt("edition-list/count");
 
         for (int i = 0; i < editionCount; i++)
@@ -676,9 +627,6 @@ public partial class MainPlayer : MpvClient
 
             tracks.Add(track);
         }
-
-        return tracks;
-
     }
 
     string[]? _profileNames;

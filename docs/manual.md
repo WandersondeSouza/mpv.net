@@ -69,6 +69,9 @@ Em `alang` e `slang`, informe os códigos em ordem de preferência, como
 `pt-BR,por,eng`. O mpv escolhe entre as faixas disponíveis. Uma preferência
 em `alang` também pode influenciar o idioma da interface no início da sessão.
 Para mudar a faixa atual ou selecionar **Nenhuma legenda**, use **Faixa**.
+O comando `cycle-audio` reativa a primeira faixa quando o áudio está
+desativado. O comando `cycle-subtitles` alterna entre as legendas disponíveis
+e a opção sem legenda, inclusive quando há só uma faixa.
 
 ### Pasta e ajustes avançados
 

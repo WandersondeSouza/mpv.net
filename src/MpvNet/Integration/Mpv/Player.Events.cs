@@ -55,6 +55,7 @@ public partial class MainPlayer
 
     internal override void OnEndFile(MpvEventSnapshot data)
     {
+        InvalidateTracks();
         mpv_end_file_reason reason = (mpv_end_file_reason)data.EndFileReason;
         if (reason == mpv_end_file_reason.MPV_END_FILE_REASON_STOP)
             CancelLiveStreamRecovery();
@@ -108,6 +109,7 @@ public partial class MainPlayer
     // executed before OnFileLoaded
     protected override void OnStartFile()
     {
+        InvalidateTracks();
         // An end-file REDIRECT may be emitted while mpv advances or rebuilds
         // the playlist. A new start-file means playback is active again.
         FileEnded = false;

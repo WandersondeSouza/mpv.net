@@ -15,8 +15,8 @@ public class Command
         ["play-pause"] = PlayPause,
         ["shell-execute"] = args => ProcessHelp.ShellExecute(args[0]),
         ["show-text"] = args => ShowText(args[0], Convert.ToInt32(args[1]), Convert.ToInt32(args[2])),
-        ["cycle-audio"] = args => CycleAudio(),
-        ["cycle-subtitles"] = args => CycleSubtitles(),
+        ["cycle-audio"] = args => CycleTrack(Player, false),
+        ["cycle-subtitles"] = args => CycleTrack(Player, true),
         ["playlist-first"] = args => PlaylistFirst(),
         ["playlist-last"] = args => PlaylistLast(),
 
@@ -61,63 +61,37 @@ public class Command
             "}${osd-ass-cc/1}" + text + "\" " + duration);
     }
 
-    void CycleAudio()
+    internal static int NextTrackIndex(TrackItem[] tracks, int current, bool subtitles)
     {
-        Player.UpdateExternalTracks();
+        if (tracks.Length == 0)
+            return -1;
 
-        lock (Player.MediaTracksLock)
-        {
-            MediaTrack[] tracks = Player.MediaTracks.Where(track => track.Type == "a").ToArray();
-
-            if (tracks.Length < 1)
-            {
-                Player.CommandV("show-text", _("No audio tracks"));
-                return;
-            }
-
-            int aid = Player.GetPropertyInt("aid");
-
-            if (tracks.Length > 1)
-            {
-                if (++aid > tracks.Length)
-                    aid = 1;
-
-                Player.SetPropertyInt("aid", aid);
-            }
-
-            Player.CommandV("show-text", aid + "/" + tracks.Length + ": " + tracks[aid - 1].Text[3..], "5000");
-        }
+        int next = Array.FindIndex(tracks, track => track.ID == current) + 1;
+        return next < tracks.Length ? next : subtitles ? -1 : 0;
     }
 
-    void CycleSubtitles()
+    internal static void CycleTrack(MainPlayer player, bool subtitles)
     {
-        Player.UpdateExternalTracks();
-
-        lock (Player.MediaTracksLock)
+        var snapshot = player.GetTrackSnapshot();
+        string type = subtitles ? "s" : "a";
+        string property = subtitles ? "sid" : "aid";
+        TrackItem[] tracks = snapshot.Tracks.Where(track => track.Type == type).ToArray();
+        if (tracks.Length == 0)
         {
-            MediaTrack[] tracks = Player.MediaTracks.Where(track => track.Type == "s").ToArray();
-
-            if (tracks.Length < 1)
-            {
-                Player.CommandV("show-text", _("No subtitles"));
-                return;
-            }
-
-            int sid = Player.GetPropertyInt("sid");
-
-            if (tracks.Length > 1)
-            {
-                if (++sid > tracks.Length)
-                    sid = 0;
-
-                Player.SetPropertyInt("sid", sid);
-            }
-
-            if (sid == 0)
-                Player.CommandV("show-text", _("No subtitle"));
-            else
-                Player.CommandV("show-text", sid + "/" + tracks.Length + ": " + tracks[sid - 1].Text[3..], "5000");
+            player.CommandV("show-text", subtitles ? _("No subtitles") : _("No audio tracks"));
+            return;
         }
+
+        int current = player.GetPropertyInt(property);
+        int next = NextTrackIndex(tracks, current, subtitles);
+        int id = next < 0 ? 0 : tracks[next].ID;
+        if (id != current && !player.TrySelectTrack(snapshot, property, id))
+            return;
+
+        if (next < 0)
+            player.CommandV("show-text", _("No subtitle"));
+        else
+            player.CommandV("show-text", $"{next + 1}/{tracks.Length}: {tracks[next].Description}", "5000");
     }
 
     // deprecated

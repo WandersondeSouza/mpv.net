@@ -51,6 +51,9 @@ public partial class MainForm : Form
     bool _contextMenuHandlersAttached;
     bool _contextMenuPopupOpen;
     bool _managedResourcesDisposed;
+    bool _closeStarted;
+    bool _closeReady;
+    Task? _pendingCleanup;
     bool _wasMaximized;
     bool _maxSizeSet;
     bool _isCursorVisible = true;
@@ -66,40 +69,28 @@ public partial class MainForm : Form
 
     void UpdateMenu()
     {
-        Player.UpdateExternalTracks();
-
-        lock (Player.MediaTracksLock)
+        var trackMenuItem = FindMenuItem(_("Track"), "Track");
+        if (trackMenuItem != null)
         {
-            var trackMenuItem = FindMenuItem(_("Track"), "Track");
+            var snapshot = Player.GetTrackSnapshot();
+            var tracks = snapshot.Tracks.ToLookup(track => track.Type);
+            trackMenuItem.Items.Clear();
+            AddTrackMenuItems(trackMenuItem, snapshot, tracks["v"], "vid", Player.VID);
+            if (tracks.Contains("v"))
+                trackMenuItem.Items.Add(new WpfControls.Separator());
 
-            if (trackMenuItem != null)
+            AddTrackMenuItems(trackMenuItem, snapshot, tracks["a"], "aid", Player.AID);
+            if (tracks.Contains("s"))
             {
-                trackMenuItem.Items.Clear();
+                trackMenuItem.Items.Add(new WpfControls.Separator());
+                AddTrackMenuItems(trackMenuItem, snapshot, tracks["s"], "sid", Player.SID);
+                AddNoSubtitlesMenuItem(trackMenuItem, snapshot);
+            }
 
-                MediaTrack[] audTracks = Player.MediaTracks.Where(track => track.Type == "a").ToArray();
-                MediaTrack[] subTracks = Player.MediaTracks.Where(track => track.Type == "s").ToArray();
-                MediaTrack[] vidTracks = Player.MediaTracks.Where(track => track.Type == "v").ToArray();
-                MediaTrack[] ediTracks = Player.MediaTracks.Where(track => track.Type == "e").ToArray();
-
-                AddTrackMenuItems(trackMenuItem, vidTracks, "vid", Player.VID);
-
-                if (vidTracks.Length > 0)
-                    trackMenuItem.Items.Add(new WpfControls.Separator());
-
-                AddTrackMenuItems(trackMenuItem, audTracks, "aid", Player.AID);
-
-                if (subTracks.Length > 0)
-                    trackMenuItem.Items.Add(new WpfControls.Separator());
-
-                AddTrackMenuItems(trackMenuItem, subTracks, "sid", Player.SID);
-
-                if (subTracks.Length > 0)
-                    AddNoSubtitlesMenuItem(trackMenuItem);
-
-                if (ediTracks.Length > 0)
-                    trackMenuItem.Items.Add(new WpfControls.Separator());
-
-                AddEditionMenuItems(trackMenuItem, ediTracks);
+            if (tracks.Contains("e"))
+            {
+                trackMenuItem.Items.Add(new WpfControls.Separator());
+                AddTrackMenuItems(trackMenuItem, snapshot, tracks["e"], "edition", Player.Edition.ToString());
             }
         }
 
@@ -152,29 +143,25 @@ public partial class MainForm : Form
         {
             titlesMenuItem.Items.Clear();
 
+            TimeSpan[] titles;
             lock (Player.BluRayTitles)
+                titles = [.. Player.BluRayTitles];
+
+            var titleItems = titles.Select((length, index) => (Index: index, Length: length))
+                .OrderByDescending(item => item.Length)
+                .Take(20)
+                .OrderBy(item => item.Index);
+
+            foreach (var item in titleItems)
             {
-                List<(int Index, TimeSpan Length)> items = new List<(int, TimeSpan)>(); 
+                if (item.Length == TimeSpan.Zero)
+                    continue;
 
-                for (int i = 0; i < Player.BluRayTitles.Count; i++)
-                    items.Add((i, Player.BluRayTitles[i]));
-
-                var titleItems = items.OrderByDescending(item => item.Length)
-                                      .Take(20)
-                                      .OrderBy(item => item.Index);
-
-                foreach (var item in titleItems)
+                var menuItem = MenuHelp.Add(titlesMenuItem.Items, $"Title {item.Index + 1}");
+                if (menuItem != null)
                 {
-                    if (item.Length != TimeSpan.Zero)
-                    {
-                        var menuItem = MenuHelp.Add(titlesMenuItem.Items, $"Title {item.Index + 1}");
-
-                        if (menuItem != null)
-                        {
-                            menuItem.InputGestureText = item.Length.ToString();
-                            menuItem.Click += (sender, args) => Player.SetBluRayTitle(item.Index);
-                        }
-                    }
+                    menuItem.InputGestureText = item.Length.ToString();
+                    menuItem.Click += (sender, args) => Player.SetBluRayTitle(item.Index);
                 }
             }
         }
@@ -957,7 +944,7 @@ public partial class MainForm : Form
     {
         base.OnActivated(e);
 
-        if (_maxSizeSet)
+        if (_maxSizeSet && !_closingInput)
         {
             if (_activationDelayTask is { IsCompleted: false })
                 return;
@@ -1172,28 +1159,46 @@ public partial class MainForm : Form
         }));
     }
 
+    static void CleanupStep(Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Window cleanup step failed.");
+        }
+    }
+
+    Task FinishBackgroundWorkAsync()
+    {
+        if (_pendingCleanup != null)
+            return _pendingCleanup;
+
+        CancelAudioArtwork();
+        CleanupStep(_lifetimeCancellation.Cancel);
+        return _pendingCleanup = Task.WhenAll(_menuCommandTasks
+            .Append(_activationDelayTask ?? Task.CompletedTask).Append(FinishArtworkAsync()));
+    }
+
     void DisposeManagedResources()
     {
         if (_managedResourcesDisposed)
             return;
 
         _managedResourcesDisposed = true;
-        CancelAudioArtwork();
-        _titleBarFullscreenButton?.Dispose();
+        CleanupStep(DisposeVideoClick);
+        CleanupStep(() => _titleBarFullscreenButton?.Dispose());
         _titleBarFullscreenButton = null;
-        DisposeVideoClick();
-
-        _lifetimeCancellation.Cancel();
-        try
-        {
-            Task.WhenAll(_menuCommandTasks.Append(_activationDelayTask ?? Task.CompletedTask)).GetAwaiter().GetResult();
-        }
-        catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
-        {
-            // Cancellation is expected when the window closes with pending UI work.
-        }
+        // Normally complete before the second Close. Also cover direct Dispose.
+        CleanupStep(() => FinishBackgroundWorkAsync().GetAwaiter().GetResult());
         _menuCommandTasks.Clear();
-        _lifetimeCancellation.Dispose();
+        _audioArtworkRetirements.Clear();
+        _nativeArtworkFiles.Clear();
+        CleanupStep(() => _onlineAudioArtwork?.Dispose());
+        _onlineAudioArtwork = null;
+        CleanupStep(_lifetimeCancellation.Dispose);
 
         WpfTranslator.LanguageChanged -= WpfTranslator_LanguageChanged;
         Player.FileLoaded -= Player_FileLoaded;
@@ -1221,21 +1226,19 @@ public partial class MainForm : Form
         }
 
         _pendingMenuCommands.Clear();
-        ContextMenu.IsOpen = false;
-        ContextMenu.Items.Clear();
-        GlobalHotkey.UnregisterGlobalHotkeys();
-        _taskbar?.Dispose();
+        CleanupStep(() => ContextMenu.IsOpen = false);
+        CleanupStep(ContextMenu.Items.Clear);
+        CleanupStep(GlobalHotkey.UnregisterGlobalHotkeys);
+        CleanupStep(() => _taskbar?.Dispose());
         _taskbar = null;
-        _mediaTransportTimer?.Stop();
         if (_mediaTransportTimer != null)
         {
             _mediaTransportTimer.Tick -= MediaTransportTimer_Tick;
-            _mediaTransportTimer.Dispose();
+            CleanupStep(_mediaTransportTimer.Dispose);
             _mediaTransportTimer = null;
         }
-        _mediaTransport?.Dispose();
+        CleanupStep(() => _mediaTransport?.Dispose());
         _mediaTransport = null;
-        DisposeAudioArtwork();
 
         if (ReferenceEquals(Instance, this))
             Instance = null;
@@ -1268,28 +1271,51 @@ public partial class MainForm : Form
         }
     }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    protected override async void OnFormClosing(FormClosingEventArgs e)
     {
+        if (_closeReady)
+            return;
+        if (_closeStarted)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        _closeStarted = true;
         base.OnFormClosing(e);
         if (e.Cancel)
+        {
+            _closeStarted = false;
             return;
+        }
 
-        ResetAudioArtwork(Interlocked.Read(ref _mediaTransportGeneration));
-        DisposeVideoClick();
-        _lifetimeCancellation.Cancel();
+        e.Cancel = true;
+        CleanupStep(DisposeVideoClick);
+        CleanupStep(_lifetimeCancellation.Cancel);
         _pendingMenuCommands.Clear();
-        ContextMenu.IsOpen = false;
-        _mediaTransportTimer?.Stop();
+        CleanupStep(() => ContextMenu.IsOpen = false);
+        CleanupStep(() => _mediaTransportTimer?.Stop());
         Interlocked.Exchange(ref _mediaTransportLoadedGeneration, -1);
-        _mediaTransport?.Suspend();
+        CleanupStep(() => _mediaTransport?.Suspend());
+        CancelAudioArtwork();
 
-        if (Player.IsQuitNeeded)
-            Player.CommandV("quit");
-
-        if (!Player.ShutdownAutoResetEvent.WaitOne(10000))
-            Msg.ShowError(_("Shutdown thread failed to complete within 10 seconds."));
-
-        Player.Destroy();
+        try
+        {
+            await Player.ShutdownAsync(TimeSpan.FromSeconds(10));
+            await FinishBackgroundWorkAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Window shutdown failed.");
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                _closeReady = true;
+                BeginInvoke(Close);
+            }
+        }
     }
 
     protected override void OnMouseDown(MouseEventArgs e)

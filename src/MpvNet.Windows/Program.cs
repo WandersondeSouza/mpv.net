@@ -210,7 +210,7 @@ static class Program
             {
                 try
                 {
-                    Player.Destroy();
+                    Player.DestroyAsync().GetAwaiter().GetResult();
                 }
                 finally
                 {
@@ -233,46 +233,21 @@ static class Program
         {
             Log.Debug($"Checking informational command line argument: '{Log.SafeValue(arg)}'");
 
-            if (arg == "--profile=help")
+            Func<string>? help = arg switch
             {
-                Log.Debug("Processing --profile=help.");
-                Player.Init(IntPtr.Zero, false);
-                Console.WriteLine(Player.GetProfiles());
-                Player.Destroy();
-                return true;
-            }
-            else if (arg == "--vd=help" || arg == "--ad=help")
-            {
-                Log.Debug($"Processing decoder help argument: '{arg}'.");
-                Player.Init(IntPtr.Zero, false);
-                Console.WriteLine(Player.GetDecoders());
-                Player.Destroy();
-                return true;
-            }
-            else if (arg == "--audio-device=help")
-            {
-                Log.Debug("Processing --audio-device=help.");
-                Player.Init(IntPtr.Zero, false);
-                Console.WriteLine(Player.GetPropertyOsdString("audio-device-list"));
-                Player.Destroy();
-                return true;
-            }
-            else if (arg == "--input-keylist")
-            {
-                Log.Debug("Processing --input-keylist.");
-                Player.Init(IntPtr.Zero, false);
-                Console.WriteLine(Player.GetPropertyString("input-key-list").Replace(",", BR));
-                Player.Destroy();
-                return true;
-            }
-            else if (arg == "--version")
-            {
-                Log.Debug("Processing --version.");
-                Player.Init(IntPtr.Zero, false);
-                Console.WriteLine(AppClass.About);
-                Player.Destroy();
-                return true;
-            }
+                "--profile=help" => Player.GetProfiles,
+                "--vd=help" or "--ad=help" => Player.GetDecoders,
+                "--audio-device=help" => () => Player.GetPropertyOsdString("audio-device-list"),
+                "--input-keylist" => () => Player.GetPropertyString("input-key-list").Replace(",", BR),
+                "--version" => () => AppClass.About,
+                _ => null
+            };
+            if (help == null)
+                continue;
+
+            Player.Init(IntPtr.Zero, false);
+            Console.WriteLine(help());
+            return true; // Main's finally owns destruction, including failed initialization.
         }
 
         return false;

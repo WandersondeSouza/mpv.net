@@ -33,6 +33,12 @@ do Windows.
 
 Os comandos configurados no menu de contexto são despachados após o fechamento
 do popup. Ao fechar a janela, o popup é fechado e comandos pendentes são cancelados.
+Após consultar os assinantes de `FormClosing`, a janela adia o fechamento e
+continua processando mensagens. Pedidos repetidos compartilham o encerramento.
+O fechamento final volta à thread da janela depois da liberação do player e da
+conclusão das tarefas pendentes de UI e capas. O descarte direto continua
+disponível para falhas de inicialização. Consulte o
+[ciclo de vida do player](mpv-integration.md#ciclo-de-vida).
 
 ## Áreas críticas
 
@@ -356,6 +362,9 @@ Com `audio-artwork-cache=no`, os mesmos prazos e limites valem dentro da sessão
 
 Imagens acrescentadas com `video-add` usam uma cópia da sessão. Ao trocar de
 mídia, o frontend remove a cópia anterior após a resposta do comando nativo.
+A janela acompanha as tarefas de exclusão e a limpeza inicial do cache.
+Se o fechamento cancelar a espera pela resposta, a cópia fica para a remoção
+da pasta da sessão por `App.Dispose` depois da liberação do mpv.
 O arquivo do ícone padrão é compartilhado dentro da sessão. Ao trocar de faixa,
 o trabalho anterior é cancelado e sua
 fonte de cancelamento é descartada quando a tarefa termina. Ao fechar a janela,

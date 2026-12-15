@@ -197,13 +197,7 @@ public partial class MainPlayer
     void BeginNewMediaLoad()
     {
         ResetPreparedPlaylistState();
-
-        lock (_mediaLoadStateLock)
-        {
-            _mediaLoadGeneration++;
-            _liveReconnectAttempts = 0;
-            _scheduledLiveReconnectGeneration = 0;
-        }
+        CancelLiveStreamRecovery();
     }
 
     public void CancelLiveStreamRecovery()

@@ -177,6 +177,17 @@ Fluxo principal em `Player.Initialization.cs`:
 11. registra observadores de propriedades;
 12. dispara o estado pronto para a UI.
 
+No fechamento pela janela, `ShutdownAsync` compartilha uma única tarefa entre
+pedidos concorrentes. Quando o player está em execução, a janela solicita
+`quit` pela fila nativa e aguarda o fim dos assinantes de `Shutdown` sem
+consumir o `ShutdownAutoResetEvent` público. Uma inicialização incompleta pode
+seguir diretamente para a liberação. Se o evento demorar dez segundos, o
+player registra o atraso e inicia o encerramento protegido. Se a destruição
+demorar dez segundos, há um novo diagnóstico e a espera continua. Esses prazos
+não autorizam invalidar handles em uso. A API síncrona `Destroy()` continua
+disponível. O `finally` de `Program` aguarda a mesma tarefa de destruição antes
+de descartar `App`, inclusive nos modos de ajuda e de saída sem janela.
+
 O estado do player é explícito (`Created`, `Initializing`, `Running`, `Shutdown` e
 `Destroyed`). Ao iniciar `Destroy`, cada cliente fecha seu gate de lifetime antes
 do cancelamento: novas chamadas de propriedade, comando, opção ou observação são
@@ -259,6 +270,20 @@ O frontend SMTC usa a mesma imagem quando está ativo. As regras de prioridade,
 cancelamento e cache estão em [Integração Windows](windows-ui.md).
 
 ## Metadados auxiliares
+
+`MpvClient.Tracks.cs` lê `track-list` como um único `mpv_node` e copia os campos
+necessários antes de liberar o nó em `finally`. `Player.Tracks.cs` usa a ordem e
+os IDs do mpv. O MediaInfo complementa o texto das faixas internas quando as
+contagens do tipo coincidem. Edições preservam os índices a partir de zero.
+A leitura de disco, os comandos nativos e a construção do menu ficam fora de
+`MediaTracksLock`. A lista pública permanece para extensões. Os consumidores
+internos usam uma cópia separada, invalidada em `start-file` e `end-file`.
+
+`cycle-audio` e `cycle-subtitles` localizam o ID atual na lista do tipo.
+Com ID ausente, começam na primeira faixa disponível. Após a última, o áudio
+retorna à primeira e a legenda passa por `sid=no`, inclusive com uma única
+legenda. A posição mostrada no OSD é ordinal. O menu verifica novamente mídia,
+geração e disponibilidade do ID antes de enviar a seleção.
 
 A reprodução tem prioridade sobre metadados auxiliares. `MediaInfo.dll`,
 listas de faixas, capítulos, duração, codec, idioma, título e propriedades

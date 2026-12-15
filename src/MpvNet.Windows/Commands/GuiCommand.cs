@@ -386,14 +386,10 @@ public partial class GuiCommand
             return Regex.Replace(mediaInfo.GetSummary(full, raw), "Unique ID.+", "");
         }
 
-        Player.UpdateExternalTracks();
+        var snapshot = Player.GetTrackSnapshot();
         StringBuilder text = new("N: " + Player.GetPropertyString("filename") + BR);
-
-        lock (Player.MediaTracksLock)
-        {
-            foreach (MediaTrack track in Player.MediaTracks)
-                text.Append(track.Text).Append(BR);
-        }
+        foreach (var track in snapshot.Tracks)
+            text.Append(track.Text).Append(BR);
 
         return text.ToString();
     }

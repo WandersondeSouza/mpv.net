@@ -48,8 +48,11 @@ public partial class MainForm
         _videoClick.Invalidate();
         Interlocked.Increment(ref _mediaTransportGeneration);
         Interlocked.Exchange(ref _mediaTransportLoadedGeneration, -1);
-        _mediaTransport?.Suspend();
-        RunOnUiThread(Close);
+        RunOnUiThread(() =>
+        {
+            if (!_closingInput)
+                Close();
+        });
     }
 
     void Player_VideoSizeChanged(Size value) => BeginInvoke(() =>

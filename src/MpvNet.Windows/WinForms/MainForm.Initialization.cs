@@ -19,7 +19,7 @@ public partial class MainForm
             ? new(AppPaths.Artwork)
             : new(() => Path.Combine(App.SessionTempFolder, "Artwork"));
         if (persistArtwork)
-            Task.Run(_audioArtworkCache.CleanupAsync);
+            _audioArtworkRetirements.Add(Task.Run(_audioArtworkCache.CleanupAsync));
         InitializeComponent();
 
         Text = AppInfo.Product;

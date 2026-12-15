@@ -128,6 +128,23 @@ public sealed class ResourceLifecycleTests
         Assert.Equal(exitCode == 0, result.Succeeded);
     }
 
+    [Theory]
+    [InlineData("--profile=help", "test-profile")]
+    [InlineData("--vd=help", " - ")]
+    [InlineData("--ad=help", " - ")]
+    [InlineData("--audio-device=help", "auto")]
+    [InlineData("--input-keylist", "SPACE")]
+    [InlineData("--version", "MPV.NET")]
+    public void InformationalArgumentsPrintAndExitWithoutOpeningTheWindow(string argument, string expected)
+    {
+        using TestDirectory folder = new();
+        File.WriteAllText(Path.Combine(folder.Path, "mpv.conf"), "[test-profile]\npause=yes\n");
+        var result = OnlineMediaDiagnostics.Probe(Path.Combine(AppContext.BaseDirectory, "mpvnet.exe"),
+            TestContext.Current.CancellationToken, "--config-dir=" + folder.Path, "--process-instance=multi", argument);
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Contains(expected, result.Output);
+    }
+
     [Fact]
     public void ExecutableProbeTimesOutWithBothReadersPending()
     {
@@ -235,6 +252,93 @@ public sealed class ResourceLifecycleTests
         Assert.True(notified);
         Assert.True(player.ShutdownAutoResetEvent.WaitOne(0));
         Assert.Equal(PlayerLifecycleState.Shutdown, player.LifecycleState);
+    }
+
+    [Fact]
+    public async Task AsyncShutdownWaitsForOutstandingWorkEvenAfterDiagnosticTimeout()
+    {
+        using MainPlayer player = new();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        player.TrackEventTask(release.Task);
+        var diagnostic = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = player.PlayerCancellationToken.Register(() => throw new InvalidOperationException());
+        Task shutdown = player.ShutdownAsync(TimeSpan.FromMilliseconds(20), _ => diagnostic.TrySetResult());
+        try
+        {
+            Assert.Same(shutdown, player.ShutdownAsync(TimeSpan.FromSeconds(1)));
+            await diagnostic.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.False(shutdown.IsCompleted);
+            Assert.False(player.TryEnterNativeOperation(out var lease));
+            lease?.Dispose();
+        }
+        finally
+        {
+            release.TrySetResult();
+            await shutdown.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        Assert.Equal(PlayerLifecycleState.Destroyed, player.LifecycleState);
+        Assert.True(player.AddSessionAlbumArtwork("late.png").IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task AsyncShutdownAfterNativeEventPreservesLegacySignalAndHandlesFailedLoop()
+    {
+        using ShutdownProbePlayer player = new();
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        player.TrackEventTask(failed.Task);
+        player.RaiseShutdown();
+        Assert.True(player.ShutdownAutoResetEvent.WaitOne(0));
+        Task shutdown = player.ShutdownAsync(TimeSpan.FromSeconds(1));
+        failed.SetException(new IOException());
+        await shutdown.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(PlayerLifecycleState.Destroyed, player.LifecycleState);
+    }
+
+    [Fact]
+    public async Task ReentrantDestroyDuringCancellationCannotWaitOnItself()
+    {
+        using MainPlayer player = new();
+        using var registration = player.PlayerCancellationToken.Register(player.Destroy);
+        await player.DestroyAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(PlayerLifecycleState.Destroyed, player.LifecycleState);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ArtworkDeletionWaitsForCommandOrLeavesFileToSessionCleanup(bool cancel)
+    {
+        using TestDirectory folder = new();
+        using TemporarySession session = new(folder.Path);
+        string file = Path.Combine(session.GetDirectory(), "cover.png");
+        File.WriteAllText(file, "test");
+        var command = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellation = new CancellationTokenSource();
+        Task cleanup = Windows.WinForms.MainForm.DeleteAfterCommandAsync(file, command.Task, cancellation.Token);
+        Assert.True(File.Exists(file));
+        Assert.False(cleanup.IsCompleted);
+        if (cancel)
+            await cancellation.CancelAsync();
+        else
+            command.SetResult();
+        await cleanup.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(cancel, File.Exists(file));
+        session.Dispose();
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task FailedArtworkCommandLeavesFileForSessionCleanup()
+    {
+        using TestDirectory folder = new();
+        using TemporarySession session = new(folder.Path);
+        string file = Path.Combine(session.GetDirectory(), "failed.png");
+        File.WriteAllText(file, "test");
+        await Windows.WinForms.MainForm.DeleteAfterCommandAsync(file, Task.FromException(new IOException()),
+            TestContext.Current.CancellationToken);
+        Assert.True(File.Exists(file));
+        session.Dispose();
+        Assert.False(File.Exists(file));
     }
 
     sealed class ShutdownProbePlayer : MainPlayer

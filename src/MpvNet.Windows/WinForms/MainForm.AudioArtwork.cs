@@ -26,22 +26,45 @@ public partial class MainForm
         _audioArtworkPng = null;
         _audioArtworkRequest = null;
         foreach (var artwork in _nativeArtworkFiles.Where(item => item.Generation < generation))
-            Task.Run(async () =>
-            {
-                await artwork.Command.ConfigureAwait(false);
-                DeleteNativeArtwork(artwork.Path);
-            });
+            RetireNativeArtwork(artwork.Path, artwork.Command);
         _nativeArtworkFiles.RemoveAll(item => item.Generation < generation);
         Player.SetPropertyString("user-data/mpvnet/audio-artwork-source", "none");
     }
 
+    void RetireNativeArtwork(string path, Task command)
+    {
+        // A late UI callback leaves its staged file to the session cleanup in App.Dispose.
+        if (_closingInput || _managedResourcesDisposed)
+            return;
+
+        _audioArtworkRetirements.RemoveAll(task => task.IsCompletedSuccessfully);
+        _audioArtworkRetirements.Add(DeleteAfterCommandAsync(path, command, _lifetimeCancellation.Token));
+    }
+
+    internal static async Task DeleteAfterCommandAsync(string path, Task command, CancellationToken token)
+    {
+        try
+        {
+            await command.WaitAsync(token).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            DeleteNativeArtwork(path);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The session will be removed after native destruction.
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"Temporary playback artwork cleanup failed: {ex.GetType().Name}");
+        }
+    }
+
     void CancelAudioArtwork()
     {
+        _audioArtworkRetirements.RemoveAll(task => task.IsCompletedSuccessfully);
         if (_audioArtworkOperation is not { } operation)
             return;
 
         _audioArtworkOperation = null;
-        _audioArtworkRetirements.RemoveAll(task => task.IsCompleted);
         _audioArtworkRetirements.Add(FinishAudioArtworkAsync(operation.Cancellation, operation.Work));
     }
 
@@ -60,25 +83,15 @@ public partial class MainForm
         }
     }
 
-    void DisposeAudioArtwork()
+    async Task FinishArtworkAsync()
     {
-        CancelAudioArtwork();
         try
         {
-            // Workers post UI updates without waiting for the window to process them.
-            Task.WhenAll(_audioArtworkRetirements).GetAwaiter().GetResult();
-            _audioArtworkCache.StopMaintenanceAsync(flush: App.AudioArtworkCacheEnabled).GetAwaiter().GetResult();
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Audio artwork cleanup failed.");
+            await Task.WhenAll(_audioArtworkRetirements).ConfigureAwait(false);
         }
         finally
         {
-            _audioArtworkRetirements.Clear();
-            _nativeArtworkFiles.Clear(); // The session is removed after libmpv is released.
-            _onlineAudioArtwork?.Dispose();
-            _onlineAudioArtwork = null;
+            await _audioArtworkCache.StopMaintenanceAsync(flush: App.AudioArtworkCacheEnabled).ConfigureAwait(false);
         }
     }
 
@@ -174,7 +187,7 @@ public partial class MainForm
                             Player.GetPropertyString("audio-display") != request.AudioDisplay)
                         {
                             if (stagedPath != null && result.Source != "default")
-                                Task.Run(() => DeleteNativeArtwork(stagedPath));
+                                RetireNativeArtwork(stagedPath, Task.CompletedTask);
                             return;
                         }
                         _audioArtworkPath = stagedPath;
