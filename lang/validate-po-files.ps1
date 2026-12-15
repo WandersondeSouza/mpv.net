@@ -6,10 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$python = Get-Command python -ErrorAction SilentlyContinue
-if (-not $python) {
-    throw 'Python is required to normalize and validate PO files.'
-}
+$python = & "$PSScriptRoot/resolve-python.ps1"
 
 $script = Join-Path $PSScriptRoot 'normalize-po-files.py'
 if (-not (Test-Path $script)) {
@@ -27,7 +24,7 @@ if ($ValidateOnly) {
     $args += '--validate-only'
 }
 
-& $python.Source @args
+& $python @args
 if ($LastExitCode) {
     throw "PO normalization/validation failed with exit code $LastExitCode"
 }

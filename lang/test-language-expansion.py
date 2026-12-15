@@ -1,7 +1,10 @@
 """Regression tests for catalog contracts and the offline MO compiler."""
 import importlib
 from collections import Counter
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -9,6 +12,26 @@ verify = importlib.import_module("verify-language-expansion")
 
 
 class LanguageExpansionTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell build")
+    def test_build_ignores_broken_python_alias_and_uses_launcher(self):
+        resolver = Path(__file__).with_name("resolve-python.ps1").resolve()
+        shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolver]
+        with tempfile.TemporaryDirectory(prefix="gettext build ") as directory:
+            tools = Path(directory)
+            env = dict(os.environ, PATH=directory, TEST_PYTHON=sys.executable)
+            (tools / "python.cmd").write_text("@exit /b 9009\n", encoding="ascii")
+            missing = subprocess.run(command, env=env, capture_output=True)
+            self.assertNotEqual(0, missing.returncode)
+            self.assertIn(b"Python 3 is required", missing.stderr)
+
+            (tools / "py.cmd").write_text(
+                '@echo off\nif not "%1"=="-3" exit /b 1\n"%TEST_PYTHON%" %2 %3\n',
+                encoding="ascii")
+            resolved = subprocess.run(command, env=env, capture_output=True)
+            self.assertEqual(0, resolved.returncode, resolved.stderr)
+            self.assertEqual(Path(sys.executable), Path(os.fsdecode(resolved.stdout.strip())))
+
     def test_all_catalogs_have_no_untranslated_prose_or_ui_labels(self):
         audit = importlib.import_module("audit-catalog-languages")
         self.assertEqual([], audit.audit()["candidates"])

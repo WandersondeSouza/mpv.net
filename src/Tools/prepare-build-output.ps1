@@ -107,9 +107,9 @@ function AddGettextToolsToPath($workDir) {
         $cacheMutex.Dispose()
     }
 
-    $zipFile = Join-Path $workDir "$([System.IO.Path]::GetFileNameWithoutExtension($packageFile)).zip"
-    Copy-Item $packageFile $zipFile -Force
-    Expand-Archive -LiteralPath $zipFile -DestinationPath $packagesDir -Force
+    # The NuGet package is a ZIP. Use the overload shared by Windows PowerShell and pwsh.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($packageFile, $packagesDir)
 
     $toolBinDir = Get-ChildItem $packagesDir -Filter 'msgfmt.exe' -Recurse -File |
         Select-Object -First 1 |

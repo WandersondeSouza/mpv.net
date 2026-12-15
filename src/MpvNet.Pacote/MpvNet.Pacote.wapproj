@@ -56,7 +56,6 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <DefaultLanguage>pt-BR</DefaultLanguage>
     <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
-    <NoWarn>$(NoWarn);NU1702</NoWarn>
     <EntryPointProjectUniqueName>..\MpvNet.Windows\MpvNet.Windows.csproj</EntryPointProjectUniqueName>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
@@ -257,7 +256,12 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Desktop Bridge publishes the single-target player separately. Keep WPF out of the UAP restore
+         and let the player use its own TargetFramework during the build. -->
     <ProjectReference Include="..\MpvNet.Windows\MpvNet.Windows.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <UndefineProperties>TargetFramework</UndefineProperties>
       <AdditionalProperties>SelfContained=false;PublishSelfContained=false;PublishSingleFile=false;PublishReadyToRun=false;EnsureBuildAssets=false</AdditionalProperties>
     </ProjectReference>
   </ItemGroup>

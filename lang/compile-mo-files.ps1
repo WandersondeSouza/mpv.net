@@ -20,9 +20,8 @@ if (-not (Test-Path $MsgAttrib)) { $MsgAttrib = Get-CommandPath 'msgattrib' }
 if (-not (Test-Path $MsgUniq)) { $MsgUniq = Get-CommandPath 'msguniq' }
 if (-not (Test-Path $MsgFmt)) { $MsgFmt = Get-CommandPath 'msgfmt' }
 
-$Python = Get-CommandPath 'python'
+$Python = & "$PSScriptRoot/resolve-python.ps1"
 $hasGettextTools = $MsgAttrib -and $MsgUniq -and $MsgFmt
-$hasPythonFallback = $Python -ne $null
 
 $PoFiles = Get-ChildItem $PSScriptRoot/po -Filter '*.po' -File
 $ExeFolder = $OutputDir
@@ -37,9 +36,6 @@ if ((Test-Path $validationScript) -and (Test-Path $potPath)) {
 
 if (-not $hasGettextTools) {
     Write-Warning 'Gettext tools not available. Using Python compilation fallback.'
-    if (-not $hasPythonFallback) {
-        throw 'Neither gettext tools nor Python fallback are available. Cannot compile MO files.'
-    }
 }
 
 & $Python "$PSScriptRoot/verify-language-expansion.py"

@@ -20,6 +20,7 @@ Para desenvolvimento:
 - Windows 10 versão 2004 (build 19041) ou posterior, em x64;
 - SDK estável do .NET 10. Para o WAP, instale também o Windows SDK `10.0.26100.0`;
 - Visual Studio com desenvolvimento para desktop com .NET, se for usar a IDE, e Desktop Bridge/MSIX para o projeto WAP;
+- Python 3 com a biblioteca padrão para validar os catálogos, inclusive quando o Gettext está instalado. Consulte a [seleção do Python no build](localization.md#validacao-recomendada).
 - Git;
 - acesso ao repositório no GitHub.
 
@@ -210,6 +211,26 @@ de diagnóstico, as extensões de CPU e os valores de
 O [projeto WAP](../../src/MpvNet.Pacote/MpvNet.Pacote.wapproj) empacota o
 executável do projeto Windows. Ele lê a versão de `src/BuildVersion.props`
 e inclui os recursos de `Images\`.
+
+O Desktop Bridge publica o player separadamente. A [referência de projeto](https://learn.microsoft.com/visualstudio/msbuild/common-msbuild-project-items#projectreference)
+mantém a ordem de compilação com `ReferenceOutputAssembly=false`. Assim, o
+NuGet do WAP restaura as ferramentas de empacotamento sem procurar uma versão
+UAP das dependências WPF. Como o player tem um único framework de destino,
+`SkipGetTargetFrameworkProperties=true` evita a seleção de framework pelo WAP e
+`UndefineProperties=TargetFramework` preserva o destino definido no projeto Windows.
+Reavalie esses metadados se o player passar a ter vários destinos.
+
+Na validação Release x64, use o MSBuild do Visual Studio com Desktop Bridge.
+O comando abaixo força a restauração e trata os avisos de compatibilidade
+NU1701 e NU1702 como erros.
+
+```powershell
+MSBuild.exe .\src\MpvNet.sln /restore /t:Rebuild /p:RestoreForce=true /p:Configuration=Release /p:Platform=x64 /m:1 "/warnaserror:NU1701,NU1702"
+```
+
+Confira se `MpvNet.Windows/Microsoft.Xaml.Behaviors.dll` dentro do MSIX x64
+corresponde à DLL publicada pelo player. A versão vem do pacote definido em
+`src/Directory.Packages.props`. O WAP não precisa de uma referência própria a ele.
 
 | Campo do pacote | Valor |
 | --- | --- |

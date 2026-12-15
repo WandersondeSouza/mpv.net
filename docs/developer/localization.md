@@ -320,13 +320,24 @@ declarados por `AddMenuItem(...)`, XAML e `editor_conf.txt`.
 
 ## Validação recomendada
 
+Os scripts de atualização, validação e compilação usam
+`lang/resolve-python.ps1`. O script testa os
+executáveis `python` na ordem do PATH, depois o launcher `py -3` e, por fim,
+`python3`. Um atalho da Microsoft Store que retorna 9009 é ignorado. O build
+precisa de uma instalação funcional do Python 3 mesmo com o Gettext disponível.
+Se a seleção falhar, instale o Python 3 ou disponibilize um desses comandos
+ao processo do Visual Studio e reabra a IDE após alterar o ambiente.
+
+A verificação de disponibilidade ocorre antes do processamento. Um erro real
+de tradução interrompe o build sem repetir a validação em outro interpretador.
 Execute os comandos abaixo na raiz do repositório.
 
 ```powershell
+$python = & .\lang\resolve-python.ps1
 .\lang\validate-po-files.ps1 -ValidateOnly
-python .\lang\test-language-expansion.py
+& $python .\lang\test-language-expansion.py
 .\lang\compile-mo-files.ps1 .\src\MpvNet.Windows\bin\Debug\win-x64
-python .\lang\verify-language-expansion.py --mo-directory .\src\MpvNet.Windows\bin\Debug\win-x64
+& $python .\lang\verify-language-expansion.py --mo-directory .\src\MpvNet.Windows\bin\Debug\win-x64
 & .\src\Tools\test-localization-package.ps1
 Test-Path .\src\MpvNet.Windows\bin\Debug\win-x64\Locale\pt_BR\LC_MESSAGES\mpvnet.mo
 Test-Path .\src\MpvNet.Windows\bin\Debug\win-x64\Locale\pt_PT\LC_MESSAGES\mpvnet.mo

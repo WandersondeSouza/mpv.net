@@ -12,14 +12,13 @@ $csFiles = Get-ChildItem $sourceRoot -Recurse -File -Filter '*.cs' |
     } |
     ForEach-Object { $_.FullName.Substring($sourceRoot.Length).TrimStart('\', '/') }
 
+$python = & "$PSScriptRoot/resolve-python.ps1"
+
 # Create .pot file
 $xgettext = Get-Command xgettext -ErrorAction SilentlyContinue
 if (-not $xgettext) {
     Write-Warning 'xgettext not found. Using Python fallback for source.pot extraction.'
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $python) { throw 'xgettext not found and Python is not available to generate source.pot.' }
-
-    & python "$PSScriptRoot/update-source-pot-fallback.py"
+    & $python "$PSScriptRoot/update-source-pot-fallback.py"
     if ($LastExitCode) { throw $LastExitCode }
     Write-Host 'Python fallback source.pot extraction completed.'
 } else {
@@ -222,12 +221,9 @@ $BackupTargetFolder = $env:TEMP + '/mpv.net po backup ' + (Get-Date -Format 'yyy
 Copy-Item $PSScriptRoot/po $BackupTargetFolder -Force -Recurse
 'PO file backup: ' + (Resolve-Path $BackupTargetFolder)
 
-$python = Get-Command python -ErrorAction SilentlyContinue
-if (-not $python) { throw 'Python is required to merge PO files with source.pot.' }
-
 # Merge by exact gettext key. msgmerge may apply fuzzy matches and silently move
 # a translation between semantically different entries during catalog cleanup.
-& python "$PSScriptRoot/merge-po-with-pot-fallback.py" --po-directory (Join-Path $PSScriptRoot 'po') --pot-path (Join-Path $PSScriptRoot 'source.pot')
+& $python "$PSScriptRoot/merge-po-with-pot-fallback.py" --po-directory (Join-Path $PSScriptRoot 'po') --pot-path (Join-Path $PSScriptRoot 'source.pot')
 if ($LastExitCode) { throw $LastExitCode }
 
 $cleanScript = Join-Path $PSScriptRoot 'validate-po-files.ps1'
