@@ -68,7 +68,10 @@ public partial class MainPlayer
 
         // Count alone cannot detect a replaced external subtitle. Read the current
         // list outside the lock and publish only if the source is still current.
-        var tracks = MergeTrackDescriptions(GetSafeMpvTracks(), descriptions);
+        var tracks = GetSafeMpvTracks(descriptions);
+        if (descriptions.Length > 0 && descriptions[0].Type == "g")
+            tracks.Insert(0, new MediaTrack { Type = "g", Text = descriptions[0].Text });
+
         if (path != GetPropertyString("path"))
             return new(generation, path, []);
 
@@ -84,26 +87,44 @@ public partial class MainPlayer
         return new(generation, path, items);
     }
 
-    internal static List<MediaTrack> MergeTrackDescriptions(List<MediaTrack> tracks, MediaTrack[] descriptions)
+    internal static void ApplyTrackDescriptions(List<MediaTrack> tracks, MediaTrack[] descriptions)
     {
-        tracks.RemoveAll(t => t.Type != "e" && t.ID <= 0);
         if (descriptions.Length == 0)
-            return tracks;
+            return;
 
-        foreach (string type in new[] { "v", "a", "s" })
+        Apply("v");
+        Apply("a");
+        Apply("s");
+
+        void Apply(string type)
         {
-            var details = descriptions.Where(t => t.Type == type).ToArray();
-            if (details.Length == 0 || details.Length != tracks.Count(t => !t.External && t.Type == type))
-                continue;
+            int count = 0;
+            foreach (var detail in descriptions)
+                if (detail.Type == type)
+                    count++;
+
+            if (count == 0)
+                return;
+
+            foreach (var track in tracks)
+                if (!track.External && track.Type == type)
+                    count--;
+
+            if (count != 0)
+                return;
 
             int index = 0;
             foreach (var track in tracks)
-                if (!track.External && track.Type == type)
-                    track.Text = details[index++].Text;
+            {
+                if (track.External || track.Type != type)
+                    continue;
+
+                while (descriptions[index].Type != type)
+                    index++;
+
+                track.Text = descriptions[index++].Text;
+            }
         }
-        if (descriptions[0].Type == "g")
-            tracks.Insert(0, new MediaTrack { Type = "g", Text = descriptions[0].Text });
-        return tracks;
     }
 
     internal bool TrySelectTrack(TrackSnapshot source, string property, int id)

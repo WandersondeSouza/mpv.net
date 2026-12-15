@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -36,13 +37,103 @@ public sealed class TrackSelectionTests
         MediaTrack[] info = [new() { Type = "g", Text = "General" },
             new() { Type = "a", ID = 1, Text = "Details" },
             new() { Type = "s", ID = 1, Text = "Absent" }];
-        var tracks = MainPlayer.MergeTrackDescriptions([
+        List<MediaTrack> tracks = [
             new() { Type = "a", ID = 5, Text = "Native" },
             new() { Type = "a", ID = 2, External = true, Text = "External" },
-            new() { Type = "e", ID = 0, Text = "Edition" }], info);
-        Assert.Equal([0, 5, 2, 0], tracks.Select(t => t.ID));
-        Assert.Equal(["General", "Details", "External", "Edition"], tracks.Select(t => t.Text));
+            new() { Type = "e", ID = 0, Text = "Edition" }];
+        MainPlayer.ApplyTrackDescriptions(tracks, info);
+        Assert.Equal([5, 2, 0], tracks.Select(t => t.ID));
+        Assert.Equal(["Details", "External", "Edition"], tracks.Select(t => t.Text));
         Assert.Equal(1, info[1].ID);
+    }
+
+    [Fact]
+    public void MatchingLabelsSkipTranslationAndPreserveNativeOrderAndLanguage()
+    {
+        ITranslator? previous = TranslationProvider.Current;
+        var translator = new CountingTranslator();
+        try
+        {
+            TranslationProvider.Current = translator;
+            MediaTrack[] info = [
+                new() { Type = "a", ID = 1, Text = "First" },
+                new() { Type = "v", ID = 1, Text = "Picture" },
+                new() { Type = "a", ID = 2, Text = "Second" }];
+            List<MpvClient.NativeTrack> sources = [
+                new() { Type = "audio", Id = 5, Language = "eng", Default = true },
+                new() { Type = "video", Id = 3, Default = true },
+                new() { Type = "audio", Id = 2, Language = "por", Forced = true }];
+
+            var tracks = MainPlayer.BuildTracks(sources, info, "clip");
+            Assert.Equal(0, translator.Calls);
+            Assert.Equal([5, 3, 2], tracks.Select(t => t.ID));
+            Assert.Equal(["First", "Picture", "Second"], tracks.Select(t => t.Text));
+            Assert.Equal(["eng", "", "por"], tracks.Select(t => t.Language));
+
+            tracks[0].Text = "Modified by extension";
+            Assert.Equal("First", MainPlayer.BuildTracks(sources, info, "clip")[0].Text);
+            Assert.Equal(0, translator.Calls);
+
+            var fallback = MainPlayer.BuildTracks(sources, [], "clip");
+            Assert.Equal(3, translator.Calls);
+            Assert.Contains("Default", fallback[0].Text);
+            Assert.Contains("Forced", fallback[2].Text);
+        }
+        finally
+        {
+            TranslationProvider.Current = previous;
+        }
+    }
+
+    sealed class CountingTranslator : ITranslator
+    {
+        public int Calls { get; private set; }
+        public string Gettext(string messageId)
+        {
+            Calls++;
+            return messageId;
+        }
+
+        public string GetParticularString(string context, string text) => Gettext(text);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void MismatchFallsBackOnlyForThatTypeAndNeverEnrichesExternalTracks(int details)
+    {
+        MediaTrack[] info = [new() { Type = "s", Text = "Subtitle" },
+            .. Enumerable.Range(1, details).Select(_ => new MediaTrack { Type = "a", Text = "Wrong" })];
+        var tracks = MainPlayer.BuildTracks([
+            new() { Type = "audio", Id = 3, Codec = "aac" },
+            new() { Type = "sub", Id = 7, External = true, Title = "clip.external" },
+            new() { Type = "sub", Id = 9 },
+            new() { Type = "audio", Id = 8, Codec = "flac" }], info, "clip");
+
+        Assert.Contains("AAC", tracks[0].Text);
+        Assert.True(tracks[1].External);
+        Assert.Contains("external", tracks[1].Text);
+        Assert.DoesNotContain("clip", tracks[1].Text);
+        Assert.Equal("Subtitle", tracks[2].Text);
+        Assert.Contains("FLAC", tracks[3].Text);
+    }
+
+    [Fact]
+    public async Task GeneralMetadataSurvivesRefreshAndIsSeparateFromPublishedTracks()
+    {
+        using TestDirectory folder = new();
+        using MainPlayer player = CreateNativePlayer();
+        string path = WriteWave(folder.Path, "general.wav");
+        player.CommandV("loadfile", path);
+        await WaitUntil(() => player.GetPropertyBool("seekable", false));
+        player.UpdateTracks();
+        var original = player.GetTrackSnapshot();
+        Assert.Equal("g", original.Tracks[0].Type);
+        Assert.StartsWith("G: ", original.Tracks[0].Text);
+        lock (player.MediaTracksLock)
+            player.MediaTracks[0].Text = "Modified by extension";
+        Assert.Equal(original.Tracks[0], player.GetTrackSnapshot().Tracks[0]);
+        Assert.Empty(player.GetTracks(includeInternal: false, includeExternal: false));
     }
 
     [Fact]

@@ -145,6 +145,52 @@ public sealed class LocalizationExpansionTests
     }
 
     [Fact]
+    public void RepeatedTranslationsReapplyThreadCultureAndRespectLanguageChanges() => OnWpfThread(() =>
+    {
+        string savedLanguage = Global.App.Language;
+        CultureInfo savedUi = CultureInfo.CurrentUICulture;
+        CultureInfo savedFormatting = CultureInfo.CurrentCulture;
+        var translator = new WpfTranslator();
+        int changes = 0;
+        void Changed(object? sender, CultureInfo culture)
+        {
+            if (sender == translator)
+                changes++;
+        }
+
+        try
+        {
+            Global.App.Language = "arabic";
+            Assert.Equal("الصوت", translator.Gettext("Audio"));
+            WpfTranslator.LanguageChanged += Changed;
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr");
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+            Assert.Equal("الصوت", translator.Gettext("Audio"));
+            Assert.Equal("ar-SA", CultureInfo.CurrentUICulture.Name);
+            Assert.Equal("pt-BR", CultureInfo.CurrentCulture.Name);
+            Assert.Equal("pt-BR", ((System.Windows.Markup.XmlLanguage)Application.Current.Resources["InterfaceXmlLanguage"]).IetfLanguageTag, ignoreCase: true);
+            Assert.Equal(0, changes);
+
+            Global.App.Language = "zz-ZZ";
+            Assert.Equal("Audio", translator.Gettext("Audio"));
+            Assert.Equal("en", CultureInfo.CurrentUICulture.Name);
+            Assert.Equal(1, changes);
+            Global.App.Language = "arabic";
+            Assert.Equal("الصوت", translator.Gettext("Audio"));
+            Assert.Equal(2, changes);
+        }
+        finally
+        {
+            WpfTranslator.LanguageChanged -= Changed;
+            Global.App.Language = savedLanguage;
+            CultureInfo.CurrentCulture = savedFormatting;
+            translator.Gettext("Audio");
+            CultureInfo.CurrentUICulture = savedUi;
+            InterfaceLayout.ApplyCulture(savedUi);
+        }
+    });
+
+    [Fact]
     public void RtlAndRegionalFormattingSwitchBackWithoutTouchingTechnicalValues() => OnWpfThread(() =>
     {
         CultureInfo formatting = CultureInfo.CurrentCulture;

@@ -179,6 +179,11 @@ configuração nem títulos fornecidos pelo usuário.
 região do usuário: texto árabe `ar-SA` não transforma números/calendário de
 `ar-EG` ou `ar-AE` em formatação saudita.
 
+O `WpfTranslator` guarda apenas o último par de idioma configurado e cultura
+resolvida pelo `LocalizationService`. A mudança de idioma refaz a resolução.
+Cada tradução reaplica a cultura de interface na thread que a pediu e mantém
+a formatação regional atual. Os textos continuam vindo do catálogo ativo.
+
 `InterfaceLayout` aplica recursos dinâmicos RTL/LTR a janelas, menus e diálogos.
 Campos de caminhos, comandos, URLs e atalhos continuam LTR; isoladores bidi são
 usados somente em cópias de exibição. A família composta `Global User Interface`

@@ -274,7 +274,10 @@ cancelamento e cache estão em [Integração Windows](windows-ui.md).
 `MpvClient.Tracks.cs` lê `track-list` como um único `mpv_node` e copia os campos
 necessários antes de liberar o nó em `finally`. `Player.Tracks.cs` usa a ordem e
 os IDs do mpv. O MediaInfo complementa o texto das faixas internas quando as
-contagens do tipo coincidem. Edições preservam os índices a partir de zero.
+contagens do tipo coincidem. O player aplica essas descrições antes de formatar
+os rótulos do mpv. Faixas externas, tipos com contagens divergentes e faixas
+sem descrição mantêm a formatação nativa. A lista é relida a cada atualização,
+mesmo se a quantidade não mudou. Edições preservam os índices a partir de zero.
 A leitura de disco, os comandos nativos e a construção do menu ficam fora de
 `MediaTracksLock`. A lista pública permanece para extensões. Os consumidores
 internos usam uma cópia separada, invalidada em `start-file` e `end-file`.

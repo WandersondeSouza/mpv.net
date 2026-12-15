@@ -285,19 +285,51 @@ public partial class MainPlayer : MpvClient
         return chapters;
     }
 
-    readonly Regex _leadingTitleSeparatorRegex = new(@"^[\._\-]", RegexOptions.Compiled);
+    static readonly Regex _leadingTitleSeparatorRegex = new(@"^[\._\-]", RegexOptions.Compiled);
 
-    public List<MediaTrack> GetTracks(bool includeInternal = true, bool includeExternal = true)
+    public List<MediaTrack> GetTracks(bool includeInternal = true, bool includeExternal = true) =>
+        ReadTracks([], includeInternal, includeExternal);
+
+    List<MediaTrack> ReadTracks(MediaTrack[] descriptions, bool includeInternal = true, bool includeExternal = true)
     {
-        List<MediaTrack> tracks = new List<MediaTrack>();
-
         string filename = GetPropertyString("filename/no-ext");
-        foreach (var source in ReadTrackList())
+        var sources = ReadTrackList();
+        if (!includeInternal)
+            sources.RemoveAll(t => !t.External);
+        if (!includeExternal)
+            sources.RemoveAll(t => t.External);
+
+        var tracks = BuildTracks(sources, descriptions, filename);
+        if (includeInternal)
+            AddEditions(tracks);
+
+        return tracks;
+    }
+
+    internal static List<MediaTrack> BuildTracks(List<NativeTrack> sources, MediaTrack[] descriptions, string filename)
+    {
+        List<MediaTrack> tracks = new(sources.Count + 1);
+        foreach (var source in sources)
         {
-            bool external = source.External;
-            if ((external && !includeExternal) || (!external && !includeInternal))
+            tracks.Add(new MediaTrack
+            {
+                Type = source.Type switch { "video" => "v", "audio" => "a", _ => "s" },
+                ID = source.Id,
+                External = source.External,
+                Language = source.Type == "video" ? "" : source.Language
+            });
+        }
+
+        // Only format native labels that MediaInfo cannot supply. Keep the lists
+        // aligned in mpv order until all fallback labels have been filled in.
+        ApplyTrackDescriptions(tracks, descriptions);
+        for (int i = 0; i < sources.Count; i++)
+        {
+            var track = tracks[i];
+            if (track.Text.Length != 0)
                 continue;
 
+            var source = sources[i];
             string type = source.Type;
             string title = source.Title;
             if (!string.IsNullOrEmpty(filename))
@@ -312,26 +344,18 @@ public partial class MainPlayer : MpvClient
                     codec = "MPEG2";
                 else if (codec == "DVVIDEO")
                     codec = "DV";
-                MediaTrack track = new MediaTrack();
                 MediaTrackText.AddMpvValue(track, codec);
                 MediaTrackText.AddMpvValue(track, source.Width + "x" + source.Height);
                 MediaTrackText.AddMpvValue(track, source.Fps.Replace(".000000", "") + " FPS");
                 MediaTrackText.AddMpvValue(track, source.Default ? _("Default") : null);
                 track.Text = "V: " + track.Text.Trim(' ', ',');
-                track.Type = "v";
-                track.External = external;
-                track.ID = source.Id;
-                tracks.Add(track);
             }
             else if (type == "audio")
             {
                 string codec = source.Codec.ToUpperEx();
-                string language = source.Language;
                 if (codec.Contains("PCM"))
                     codec = "PCM";
-                MediaTrack track = new MediaTrack();
-                track.Language = language;
-                MediaTrackText.AddMpvValue(track, GetLanguage(language));
+                MediaTrackText.AddMpvValue(track, GetLanguage(source.Language));
                 MediaTrackText.AddMpvValue(track, codec);
                 MediaTrackText.AddMpvValue(track, source.Channels + " ch");
                 MediaTrackText.AddMpvValue(track, source.SampleRate / 1000 + " kHz");
@@ -340,15 +364,10 @@ public partial class MainPlayer : MpvClient
                 MediaTrackText.AddMpvValue(track, source.External ? _("External") : null);
                 MediaTrackText.AddMpvValue(track, title);
                 track.Text = "A: " + track.Text.Trim(' ', ',');
-                track.Type = "a";
-                track.ID = source.Id;
-                track.External = external;
-                tracks.Add(track);
             }
             else if (type == "sub")
             {
                 string codec = source.Codec.ToUpperEx();
-                string language = source.Language;
                 if (codec.Contains("PGS"))
                     codec = "PGS";
                 else if (codec == "SUBRIP")
@@ -359,33 +378,24 @@ public partial class MainPlayer : MpvClient
                     codec = "DVB";
                 else if (codec == "DVD_SUBTITLE")
                     codec = "VOB";
-                MediaTrack track = new MediaTrack();
-                track.Language = language;
-                MediaTrackText.AddMpvValue(track, GetLanguage(language));
+                MediaTrackText.AddMpvValue(track, GetLanguage(source.Language));
                 MediaTrackText.AddMpvValue(track, codec);
                 MediaTrackText.AddMpvValue(track, source.Forced ? _("Forced") : null);
                 MediaTrackText.AddMpvValue(track, source.Default ? _("Default") : null);
                 MediaTrackText.AddMpvValue(track, source.External ? _("External") : null);
                 MediaTrackText.AddMpvValue(track, title);
                 track.Text = "S: " + track.Text.Trim(' ', ',');
-                track.Type = "s";
-                track.ID = source.Id;
-                track.External = external;
-                tracks.Add(track);
             }
         }
-
-        if (includeInternal)
-            AddEditions(tracks);
 
         return tracks;
     }
 
-    List<MediaTrack> GetSafeMpvTracks(bool includeInternal = true, bool includeExternal = true)
+    List<MediaTrack> GetSafeMpvTracks(MediaTrack[] descriptions)
     {
         try
         {
-            return GetTracks(includeInternal, includeExternal);
+            return ReadTracks(descriptions);
         }
         catch (Exception ex)
         {

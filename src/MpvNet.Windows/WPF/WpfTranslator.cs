@@ -7,7 +7,9 @@ namespace MpvNet.Windows.WPF;
 
 public class WpfTranslator : ITranslator
 {
-    string _localizerLangauge = "";
+    // Publish the language and its resolved culture together to UI and player threads.
+    sealed record LocalizedCulture(string Language, CultureInfo Culture);
+    volatile LocalizedCulture? _localizerCulture;
 
     public static event EventHandler<CultureInfo>? LanguageChanged;
 
@@ -27,22 +29,27 @@ public class WpfTranslator : ITranslator
 
     void InitNGettextWpf()
     {
-        CultureInfo culture = GetCulture(App.Language);
+        string language = App.Language;
+        var current = _localizerCulture;
+        if (current != null && current.Language == language && Translation.Localizer != null)
+        {
+            ApplyThreadCulture(current.Culture);
+            return;
+        }
+
+        CultureInfo culture = LocalizationService.GetCulture(language);
         ApplyThreadCulture(culture);
 
         if (Translation.Localizer == null)
         {
             CompositionRoot.Compose("mpvnet", culture, AppPaths.Locale);
-            _localizerLangauge = App.Language;
+            _localizerCulture = new(language, culture);
             return;
         }
 
-        if (_localizerLangauge != App.Language)
-        {
-            Translation.Localizer.CultureTracker.CurrentCulture = culture;
-            _localizerLangauge = App.Language;
-            LanguageChanged?.Invoke(this, culture);
-        }
+        Translation.Localizer.CultureTracker.CurrentCulture = culture;
+        _localizerCulture = new(language, culture);
+        LanguageChanged?.Invoke(this, culture);
     }
 
     static void ApplyThreadCulture(CultureInfo culture)
@@ -60,10 +67,5 @@ public class WpfTranslator : ITranslator
     public static string GetEffectiveLanguageFromAlang(string? alang)
     {
         return LocalizationService.ResolveFromMpvLanguageList(alang);
-    }
-
-    CultureInfo GetCulture(string name)
-    {
-        return LocalizationService.GetCulture(name);
     }
 }
