@@ -11,6 +11,7 @@ do Windows.
 - [Controles na tela (OSC)](#osc)
 - [Controles de mídia e barra de tarefas](#controles-de-mídia-do-windows)
 - [DPI e escala](#dpi-e-escala)
+- [Cache no editor](#controle-de-cache-automático-no-editor)
 - [Smoke test e checklist visual](#smoke-test-reproduzível)
 
 <a name="objetivo"></a>
@@ -110,28 +111,10 @@ nativo em janela normal/maximizada, limites da superfície, ação acessível,
 tradução, ocultação, recriação e descarte. O checklist visual abaixo continua
 necessário para outros ambientes, escalas e monitores.
 
-Validação local em 2026-10-27, Windows 11 build 26300, um monitor e escala 100%:
-builds Debug/Release sem avisos/erros e 739 testes aprovados. Na aplicação com
-perfil isolado foram verificados ícone, tooltip e nome acessível em português,
-temas claro/escuro, entrada pelo botão em janela normal, Esc e reentrada,
-prioridade do menu no primeiro Esc, duplo clique no título/vídeo, arraste,
-minimização/restauração e fechamento nativos, além de ocultação com `border=no`
-e `title-bar=no`. A geometria maximizada foi conferida visualmente e nos testes
-de HWND; a ação acessível também foi testada nessa condição. HTTP em loopback,
-playlist M3U, pasta via IPC do mpv, reprodução de áudio/vídeo e atalhos de troca
-de áudio/legenda passaram nas sondas locais.
-
-Continuam pendentes Windows 10, escalas diferentes/mudança de DPI, múltiplos
-monitores, arrastar arquivos do Explorer, redimensionamento pela borda e Snap
-Layouts por hover no Windows 11. O clique físico no novo botão em janela
-maximizada também precisa de verificação manual: a automação local recusou
-esse alvo por identificar a janela auxiliar separadamente. As sondas de
-pasta/playlist/HTTP não substituem os fluxos correspondentes do Explorer nem
-um stream externo; o checklist completo permanece abaixo.
-
-Uma repetição da suíte ficou sem progresso e foi interrompida. A execução
-seguinte com diagnóstico por teste aprovou os 739 casos; a causa da ocorrência
-intermitente não foi determinada.
+Na [verificação visual](#smoke-test-reproduzível), confira o botão com a
+janela normal e maximizada. Teste clique físico, teclado, leitor de tela,
+prioridade de Esc com menu aberto, redimensionamento pela borda e Snap Layouts
+no Windows 11. Repita com escalas diferentes ao mover a janela entre monitores.
 
 ### OSC
 
@@ -424,7 +407,7 @@ Use `-KeepOpen` para fechar pela janela e verificar o encerramento normal.
   -MediaPath C:\Videos\amostra.mp4
 ```
 
-Depois do smoke test, validar manualmente:
+Depois do teste de inicialização, verifique manualmente os seguintes fluxos.
 
 - arquivo local, URL/stream, playlist e pasta com mídia;
 - drag/drop e abertura por linha de comando;
@@ -440,44 +423,17 @@ O editor mantém os controles nativos avançados de cache e não expõe seleçã
 perfis automáticos. A leitura apresenta o estado migrado; salvar uma alteração
 preserva backup do formato legado. Rótulo, ajuda e Sim/Não usam gettext e o
 fluxo existente de atualização de idioma. Veja [migração](configuration.md#mpvnetconf)
-e [política por item](mpv-integration.md#cache-automático-por-item). A validação
-visual de 08/11/2026 confirmou o controle nos temas claro/escuro em português;
-DPI, RTL, outros idiomas e o checklist completo do player continuam independentes.
+e [política por item](mpv-integration.md#cache-automático-por-item).
 
 ## Registros de validação
 
 ### Ajustes do diagnóstico de reprodução — 02/12/2026
 
-Build Release x64 no Windows 11 build 26300.10075, SDK .NET 10.0.404 e
-libmpv da revisão `bcde6b93cc`. A [auditoria de referência](../quality/reports/2026-12-02-baseline.md)
-registra os endereços de código e os resultados anteriores.
-
-- **Fixtures.** Os 1.127 testes xUnit passaram. Os [casos do diagnóstico](../../src/MpvNet.Tests/PlaybackDiagnosticTests.cs)
-  cobrem desativação de áudio e vídeo, amostra após descarregar, live com e sem
-  cache automático, VOD, HTTP sem evidência de live, troca de item, resposta
-  tardia, falha da área de transferência e fechamento com solicitação pendente.
-- **Desktop e SMTC.** A ação no menu personalizado em português copiou para a
-  área de transferência do Windows. A cópia após `aid=no` passou de AAC a
-  **Indisponível**. O HTTP com resolvedor simulado passou de categorias
-  divergentes para **Transmissão ao vivo** nos dois estados do cache. No SMTC,
-  a rádio ICY local publicou dois títulos na mesma URL. Foram exercitados
-  tela cheia, substituições rápidas e navegação. A mensagem de clique da
-  miniatura alternou Play/Pause, atualizou os controles do SMTC e foi
-  ignorada após parar o item. O fim natural de um WAV sintético confirmou
-  a remoção da sessão e dos metadados do SMTC.
-- **MSIX.** O WAP gerou um x64 local sem assinatura. O pacote passou na
-  inspeção de conteúdo, incluindo os 19 catálogos. A validação do build novo
-  em um MSIX instalado fica pendente.
-
-A cobertura x64 com Microsoft.CodeCoverage.Console 18.12.0.0 incluiu
-`mpvnet.dll` e `libmpvnet.dll`. Contra a referência `25ed7597`, a suíte
-cobriu 333 de 394 linhas executáveis do diff, ante 248 de 292 na auditoria.
-`GuiCommand.cs` passou de 0/12 a 16/32. Na coleta xUnit, `MainForm.MediaTransport.cs`
-ficou em 79/99 e `MainForm.Taskbar.cs`, em 0/4. O ensaio desktop exercitou
-o caminho da miniatura separadamente. O diff deste lote cobre 119/150 linhas.
-Os apontamentos de formatação mantiveram a contagem do baseline, inclusive o
-fim de linha já sinalizado em `GuiCommand.Commands.cs`. `git diff --check`
-e as verificações de localização passaram.
+No Windows 11, a cópia pelo menu personalizado em português refletiu
+`aid=no` como áudio indisponível. Os [testes de diagnóstico](../../src/MpvNet.Tests/PlaybackDiagnosticTests.cs)
+cobrem troca de item, respostas tardias, falha da área de transferência e
+fechamento com solicitação pendente. Consulte o [relatório da auditoria](../quality/reports/2026-12-02-baseline.md)
+para o contexto da alteração.
 
 ### Atualização periódica do SMTC — 02/12/2026
 
@@ -498,57 +454,14 @@ sem alteração da URL.
 
 ### Capas de áudio — 05/11/2026
 
-Validação local em Windows build 26300.9818, libmpv
-`v0.42.0-1-g3138fc8ee`, execução desktop com configuração/dados isolados:
-
-- 940 testes xUnit aprovados, sem falhas ou skips; incluem HTTP loopback real,
-  cache/404/timeout/429/redirecionamentos, cancelamento, seleção, imagens
-  inválidas/grandes, arquivos offline, libmpv real e inicialização do executável.
-- Builds Debug e Release normais, sem avisos/erros e sem novas dependências.
-- Matriz de 17 casos via IPC: capas incorporadas em MP3/FLAC/M4A/OGG; ausência
-  de capa em WAV/MP3/FLAC/M4A/OGG; dois candidatos locais; capa local inválida;
-  preservação de vídeo real; stream HTTP local sem extração/busca; imagens
-  desativadas; 12 trocas rápidas; três ciclos de fullscreen; fechamento limpo.
-- Consulta HTTPS real ao CAA com MBID conhecido: imagem de 494 x 500 carregada
-  como `albumart` e publicada no SMTC com as mesmas dimensões. Capa incorporada
-  de 320 x 320 também foi confirmada pela API SMTC; ausência retornou ao ícone.
-  Busca real por artista/álbum, sem MBID nas tags, resolveu uma capa de
-  500 x 500 por release-group e a publicou nas duas superfícies.
-- Conferência visual da janela em tema claro/escuro, menu de contexto, OSC,
-  fullscreen, fallback opaco centralizado e fechamento pelo botão da janela.
-  `media-controls=yes` explícito preservou uma única sessão nativa com capa.
-
-Na validação foi corrigido o teste `DestroyWaitsForActiveNativeOperation`: ele
-mantinha uma lease de `ReaderWriterLockSlim` através de `await`, podendo tentar
-liberá-la em outra thread e travar seu próprio cleanup. O teste agora preserva
-a thread adquirente; o mecanismo de destruição do player não foi alterado.
-
-Essas evidências não substituem instalação/MSIX/Store, Windows 10, outros DPIs
-ou múltiplos monitores. Drag/drop por gesto físico e o painel visual do Windows
-não foram exercitados nesta rodada; seus caminhos de entrada e o contrato SMTC
-têm testes automatizados. A matriz visual completa abaixo permanece como
-checklist para os respectivos ambientes.
+No Windows 11, o ensaio com dados isolados verificou capas incorporadas,
+arquivos locais, busca online, trocas rápidas e preservação do vídeo.
+A API SMTC confirmou a publicação da capa e o retorno ao ícone na ausência
+de imagem. A conferência visual no painel do Windows é uma etapa separada.
 
 ### Integração SMTC — 14/10/2026 (histórico)
 
-Validação local das melhorias SMTC em 2026-10-14, Windows build 26300:
-
-- `dotnet run --project src/MpvNet.Tests/MpvNet.Tests.csproj --no-restore`:
-  596 testes aprovados, incluindo HWND/WinRT reais, ícone incorporado,
-  ausência/falha de capa, descarte tardio, capacidades de busca e cache da taskbar.
-- Builds Debug e Release do projeto Windows: zero avisos/erros, com preparação
-  normal das dependências e catálogos de idiomas.
-- Sonda local da aplicação por SMTC/IPC: áudio, vídeo, AlbumArtist, ícone/capa/ícone,
-  Play/Pause/Stop, seek, saltos de 5 segundos, playlist no primeiro/meio/último
-  item, três ciclos de fullscreen e encerramento em fullscreen com código zero
-  e remoção da sessão. Stream UDP local não pesquisável desabilitou seek e saltos.
-- `media-controls=yes` explícito em `mpv.conf`: opção preservada, uma única
-  sessão nativa e encerramento com código zero.
-
-A amostra de áudio com imagem incorporada não forneceu miniatura pela API
-`ReturnOnlyIfCached`; nesse caso o ícone do aplicativo foi o fallback. A capa
-externa local selecionada pelo mpv foi publicada e substituída pelo ícone ao
-trocar para mídia sem capa. Esses testes foram automatizados via APIs; não
-comprovam apresentação visual no painel do Windows. Windows 10, FluentFlyout,
-teclas físicas multimídia, stream externo com credenciais e o checklist visual
-completo abaixo ainda precisam de validação nos respectivos ambientes.
+A verificação via SMTC e IPC cobriu reprodução, pausa, parada, navegação na
+playlist, busca e fechamento em tela cheia. Com `media-controls=yes` explícito,
+houve uma única sessão nativa. Ao repetir, inclua teclas físicas, o painel
+do Windows e o [roteiro visual](#smoke-test-reproduzível).

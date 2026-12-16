@@ -3,34 +3,25 @@ name: Report a bug
 about: Create a report to help us improve
 title: ''
 labels: bug
-assignees: stax76
-
+assignees: ''
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## Problem
 
-**To Reproduce**
-To reproduce, try the last beta version using the CLI option `--config=no`.
+Describe what happened and what you expected.
 
-In case of an audio or video issue, try to reproduce the issue using mpv instead of mpv.net.
-If it can be reproduced with mpv, use the [mpv issue tracker](https://github.com/mpv-player/mpv/issues).
+## Environment
 
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+- Player and Windows versions
+- Installer, portable ZIP or Microsoft Store
+- GPU and media type, if relevant
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+## Steps to reproduce
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+List the steps and any relevant settings. If you compared playback with
+standalone mpv, include the result.
 
-**Additional context**
-Add any other context about the problem here.
-1. mpv.net version
-2. Windows version
-3. GPU name
-4. Media info
+## Diagnostics
+
+For playback issues, use **Help → Copy playback diagnostics** if available.
+Remove credentials, cookies, private URLs and personal paths from attachments.

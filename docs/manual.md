@@ -5,6 +5,9 @@
 - [Instalar](#instalação)
 - [Configurar](#configuração)
 - [Abrir mídia e controlar a reprodução](#controles-de-reprodução)
+- [Streams e páginas de mídia](#abrir-streams-e-páginas-de-mídia)
+- [Controles do Windows](#controles-de-mídia-do-windows) e [capas de áudio](#capas-durante-a-reprodução-de-áudio)
+- [Controles na tela](#visibilidade-dos-controles-osc)
 - [Usar a linha de comando](#linha-de-comando)
 - [Usar o modo portátil](#modo-portátil)
 - [Diferenças em relação ao mpv](#diferenças-em-relação-ao-mpv)
@@ -69,9 +72,8 @@ Em `alang` e `slang`, informe os códigos em ordem de preferência, como
 `pt-BR,por,eng`. O mpv escolhe entre as faixas disponíveis. Uma preferência
 em `alang` também pode influenciar o idioma da interface no início da sessão.
 Para mudar a faixa atual ou selecionar **Nenhuma legenda**, use **Faixa**.
-O comando `cycle-audio` reativa a primeira faixa quando o áudio está
-desativado. O comando `cycle-subtitles` alterna entre as legendas disponíveis
-e a opção sem legenda, inclusive quando há só uma faixa.
+No teclado numérico, use `KP7` para mudar o áudio e `KP8` para alternar as
+legendas. Veja [como funcionam os atalhos de faixa](ATALHOS.md#playlist-faixas-legendas-e-repetição).
 
 ### Pasta e ajustes avançados
 
@@ -282,12 +284,8 @@ a raiz de dados local. Confira os caminhos com `mpvnet.exe --diagnose-paths`.
 
 ## Documentação técnica
 
-- [Arquitetura](developer/architecture.md)
-- [Configuração e componentes](developer/configuration.md)
-- [Integração com mpv/libmpv](developer/mpv-integration.md)
-- [Interface Windows](developer/windows-ui.md)
-- [Build e release](developer/build-release.md)
-- [Localização](developer/localization.md)
+Consulte a [arquitetura e os guias por componente](developer/architecture.md)
+ou o [guia operacional](guia-operacional.md) para compilar e testar.
 
 ## Diferenças em relação ao mpv
 

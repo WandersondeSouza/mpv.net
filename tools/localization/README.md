@@ -1,6 +1,7 @@
 # Localization tools
 
-This folder groups the maintenance scripts used for gettext files.
+For routine validation, follow the [localization guide](../../docs/developer/localization.md#validação-recomendada).
+Run these additional scripts from the repository root. They use fixed paths.
 
 ## Checks
 
@@ -9,7 +10,7 @@ This folder groups the maintenance scripts used for gettext files.
 - `checks/find_po_dups.py`
 - `checks/find_po_dups2.py`
 
-These scripts inspect `lang/source.pot` and `lang/po/*.po` for duplicate entries.
+The first script checks `bg.po`. The other three inspect `zh_CN.po`. Use the standard validator to check all catalogs against `lang/source.pot`.
 
 ## Cleanup
 
@@ -17,9 +18,8 @@ These scripts inspect `lang/source.pot` and `lang/po/*.po` for duplicate entries
 - `cleanup/clean_bg_po_v2.py`
 - `cleanup/clean_source_pot.py`
 
-These scripts rewrite gettext files to remove duplicate message definitions.
-
-Run them from the repository root so the relative `lang/...` paths resolve correctly.
+The first two scripts rewrite `lang/po/bg.po`. The last rewrites `lang/source.pot`.
+Review the diff and validate the catalogs after cleanup.
 
 ## Reference
 

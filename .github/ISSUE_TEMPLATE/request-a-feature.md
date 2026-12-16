@@ -3,8 +3,7 @@ name: Request a feature
 about: Suggest an idea for this project
 title: ''
 labels: feature request
-assignees: stax76
-
+assignees: ''
 ---
 
 **Is your feature request related to a problem? Please describe.**

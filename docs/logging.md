@@ -1,8 +1,13 @@
 # Logs de diagnóstico
 
 A edição padrão grava o log nativo do mpv quando você passa `--log-file`.
-Para registrar também os eventos do aplicativo, use uma compilação de
-diagnóstico.
+Para investigar uma falha, escolha a coleta conforme os dados necessários.
+
+| Objetivo | Procedimento |
+| --- | --- |
+| Compartilhar um resumo da reprodução | [Copiar diagnóstico](#copiar-diagnóstico-da-reprodução) na versão padrão ou da Store |
+| Examinar mensagens do mpv | [Coletar um log nativo](#coletar-um-log) com `--log-file` |
+| Registrar eventos da interface e do aplicativo | [Usar uma compilação de diagnóstico](#como-habilitar) |
 
 ## Copiar diagnóstico da reprodução
 
@@ -98,42 +103,24 @@ manual [release-packages.yml](../.github/workflows/release-packages.yml), use
 `enable_file_logging=true` e `create_release=false` para gerar um
 artefato de suporte.
 
+<a name="gerar-apenas-o-zip-portátil-com-logs"></a>
+<a name="gerar-apenas-o-instalador-executável-com-logs"></a>
+<a name="gerar-zip-e-instalador-juntos-com-logs"></a>
+
 ## Gerar ZIP e instalador para teste
 
-Execute estes comandos na raiz do repositório para gerar artefatos locais com
-logs habilitados.
-
-### Gerar apenas o ZIP portátil com logs
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\src\Tools\generate-portable-zip.ps1 -SourceDir .\src -OutputRootDir .\artifacts\release -EnableFileLogging
-```
-
-Saída de uma versão estável
-
-```text
-artifacts\release\MPV.NET-Media-Player-v<versao>-diagnostic-portable-x64\
-artifacts\release\MPV.NET-Media-Player-v<versao>-diagnostic-portable-x64.zip
-```
-
-### Gerar apenas o instalador executável com logs
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\src\Tools\generate-installer-exe.ps1 -SourceDir .\src -OutputRootDir .\artifacts\release -EnableFileLogging
-```
-
-Saída de uma versão estável
-
-```text
-artifacts\release\MPV.NET-Media-Player-v<versao>-diagnostic-portable-x64\
-artifacts\release\MPV.NET-Media-Player-v<versao>-diagnostic-setup-x64.exe
-```
-
-### Gerar ZIP e instalador juntos com logs
+Na raiz do repositório, adicione `-EnableFileLogging` ao
+[comando do pacote desejado](guia-operacional.md#gerar-pacotes-locais).
+O exemplo gera os dois artefatos sem publicar.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\src\Tools\build-release-package.ps1 .\src .\artifacts\release -SkipGitHubRelease -EnableFileLogging
 ```
+
+Na versão estável, procure os arquivos em `artifacts\release`.
+
+- ZIP portátil — `MPV.NET-Media-Player-v<versao>-diagnostic-portable-x64.zip`
+- Instalador — `MPV.NET-Media-Player-v<versao>-diagnostic-setup-x64.exe`
 
 <a name="diagnostico-de-abertura-por-parametro"></a>
 

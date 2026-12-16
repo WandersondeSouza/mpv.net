@@ -2,17 +2,15 @@
 
 ## Propósito
 
-A solução integra o motor mpv/libmpv à interface do Windows, à configuração e aos comandos do fork.
+O mpv/libmpv interpreta e reproduz a mídia. O núcleo coordena comandos,
+configuração e estado. A interface Windows apresenta esse estado e recebe
+as ações do usuário.
 
 ## Visão geral
 
-Os principais componentes têm as seguintes responsabilidades.
-
-- **MpvNet**: núcleo da aplicação e coordenação do player;
-- **MpvNet.Windows**: janela, comandos de interface e integrações Windows;
-- **mpv/libmpv**: opções e comandos do motor, leitura de mídia e reprodução.
-
-A compatibilidade com opções, comandos e arquivos de configuração do mpv orienta as decisões de arquitetura.
+O fluxo começa em [Program.cs](../../src/MpvNet.Windows/Program.cs).
+Para investigar falhas, consulte [inicialização](#inicialização),
+[entrada de mídia](#entrada-de-mídia) ou [encerramento](#ciclo-de-vida-e-limites-entre-componentes).
 
 ## Projetos principais
 
@@ -43,8 +41,6 @@ O modo de saída sem janela, iniciado com `--o=`, inicializa o player diretament
 
 As solicitações recebidas pela linha de comando e pela interface convergem no fluxo de carregamento de `Player`. `MediaInputNormalizer` normaliza as entradas; playlists passam por `PlaylistFile.PrepareForPlayback`; em seguida, o player envia os comandos de carregamento ao mpv/libmpv.
 
-O frontend coordena a solicitação e apresenta o estado de reprodução. A interpretação e a reprodução da mídia permanecem sob responsabilidade do mpv/libmpv.
-
 ## Componentes e pontos de entrada
 
 | Componente | Responsabilidade e arquivos principais |
@@ -52,25 +48,26 @@ O frontend coordena a solicitação e apresenta o estado de reprodução. A inte
 | Inicialização | `src/MpvNet.Windows/Program.cs` prepara o processo; `src/MpvNet/App.cs` carrega configuração e opções da aplicação. |
 | Player | `src/MpvNet/Integration/Mpv/Player.cs` e `Player.*.cs` coordenam estado, inicialização, eventos, ciclo de vida e carregamento de mídia. |
 | Cliente e API nativa | `src/MpvNet/Integration/Mpv/MpvClient.cs` encapsula o cliente libmpv; `src/MpvNet/Native/LibMpv.cs` declara a API nativa e suas estruturas. |
+| Faixas de áudio e legenda | [MpvClient.Tracks.cs](../../src/MpvNet/Integration/Mpv/MpvClient.Tracks.cs) lê as faixas e [Player.Tracks.cs](../../src/MpvNet/Integration/Mpv/Player.Tracks.cs) valida a seleção. |
 | Interface Windows | `src/MpvNet.Windows/WinForms/MainForm.cs` mantém o estado da janela; `src/MpvNet.Windows/WinForms/MainForm.*.cs` separa áreas como comandos, menu, drag-and-drop, cursor e tela cheia. |
 | Configuração e comandos | `src/MpvNet/Configuration/` contém os contratos do núcleo; `src/MpvNet.Windows/Commands/GuiCommand.cs` atende aos comandos da interface e `src/MpvNet/Command.cs` aos comandos do player. |
 | Scripts e extensões | Scripts Lua/JavaScript seguem o layout do mpv; `ExtensionService`, em `src/MpvNet/Services/ExtensionLoader.cs`, carrega extensões .NET da pasta `extensions`. |
 
 ## Configuração e compatibilidade
 
-A pasta ativa é resolvida por `AppPaths` antes da leitura do frontend e do mpv:
-`--config-dir` explícito, `MPVNET_HOME` existente, `portable_config` em processos
-sem pacote e diretório padrão local. MSIX usa a raiz privada do pacote para
-dados graváveis. Os formatos de configuração do mpv e do frontend continuam
-separados dentro da mesma pasta; veja a matriz completa em [Configuração](configuration.md).
+`AppPaths` resolve a [pasta de configuração](configuration.md#ordem-de-resolução-da-pasta-de-configuração)
+antes de inicializar o mpv. O motor e a interface compartilham a pasta e mantêm
+arquivos de opções separados.
 
 Comandos antigos e adaptadores públicos preservam a compatibilidade com configurações, scripts e extensões existentes.
 
 ## Ciclo de vida e limites entre componentes
 
-`Player` coordena os handles libmpv, os loops de eventos e as tarefas associadas à reprodução. `MpvClient` encapsula as chamadas ao cliente nativo. No encerramento, o player interrompe e aguarda o trabalho pendente antes de liberar os handles.
-
-`MainForm` é responsável pelo ciclo de vida da janela e pelos recursos de UI e integração com o Windows. A integração com libmpv e o ciclo de vida nativo estão detalhados em [Integração com mpv/libmpv](mpv-integration.md); tela cheia, DPI, menu e eventos de janela estão em [Interface Windows](windows-ui.md).
+[Player.Lifecycle.cs](../../src/MpvNet/Integration/Mpv/Player.Lifecycle.cs)
+coordena o encerramento dos loops e a liberação dos handles nativos.
+Consulte o [ciclo de vida do libmpv](mpv-integration.md#ciclo-de-vida) para
+os limites de espera e o tratamento de falhas. `MainForm` gerencia a janela,
+os eventos e os recursos da interface.
 
 ## Documentação relacionada
 
@@ -82,5 +79,4 @@ Comandos antigos e adaptadores públicos preservam a compatibilidade com configu
 - [Interface Windows](windows-ui.md)
 - [Build e release](build-release.md)
 - [Localização](localization.md)
-
 - [Auditoria editorial da documentação](reports/documentation-editorial-audit.md)

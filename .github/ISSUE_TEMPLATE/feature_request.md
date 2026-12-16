@@ -6,13 +6,13 @@ labels: enhancement
 assignees: ''
 ---
 
-## Descricao da melhoria
+## Descrição da melhoria
 
 Explique a melhoria desejada.
 
 ## Problema que ela resolve
 
-Qual dificuldade, bug ou limitacao essa melhoria tenta resolver?
+Qual dificuldade, bug ou limitação essa melhoria tenta resolver?
 
 ## Alternativa atual
 
@@ -25,10 +25,10 @@ Explique quem se beneficia e qual comportamento mudaria.
 ## Tamanho estimado
 
 - [ ] Simples
-- [ ] Media
+- [ ] Média
 - [ ] Grande
 
-## Dependencias
+## Dependências
 
 Essa melhoria depende de:
 
@@ -36,8 +36,8 @@ Essa melhoria depende de:
 - [ ] libmpv
 - [ ] script externo
 - [ ] apenas mpv.net
-- [ ] nao sei
+- [ ] não sei
 
-## Observacoes adicionais
+## Observações adicionais
 
-Inclua links, exemplos, prints ou referencias, se houver.
+Inclua links, exemplos, prints ou referências, se houver.

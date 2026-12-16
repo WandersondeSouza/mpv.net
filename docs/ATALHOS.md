@@ -1,4 +1,4 @@
-﻿# Atalhos
+# Atalhos
 
 As tabelas mostram os atalhos padrão com a janela principal em foco.
 Personalizações, opções de inicialização e scripts podem mudar os atalhos ativos.
@@ -86,8 +86,8 @@ da janela pesquisável.
 | Primeiro / último arquivo | `Home` / `End` | Navegam na playlist atual. |
 | Selecionar item da playlist | `F8`, sequência `g-p` | Pressione `g` e depois `p`; não é uma combinação simultânea. |
 | Capítulo seguinte / anterior | `PGUP` / `PGDWN` | Depende dos capítulos da mídia. |
-| Próxima faixa de áudio | `KP7` | Tecla 7 do teclado numérico; não é o `7` da fileira superior. |
-| Próxima legenda | `KP8` | Tecla 8 do teclado numérico. |
+| Próxima faixa de áudio | `KP7` | `cycle-audio` no teclado numérico. Se o áudio estiver desativado, seleciona a primeira faixa. |
+| Próxima legenda | `KP8` | `cycle-subtitles` no teclado numérico. Após a última legenda, seleciona **Nenhuma legenda**. |
 | Selecionar áudio / legenda | `Alt+a` / `Alt+s` | Também pelas sequências `g-a` / `g-s`. |
 | Selecionar legenda secundária | `Alt+b`, sequência `g-S` | O `S` da sequência é maiúsculo. |
 | Mostrar / ocultar legenda | `v` | Alterna `sub-visibility`, sem remover a faixa. |

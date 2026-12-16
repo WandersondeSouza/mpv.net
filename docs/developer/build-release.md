@@ -8,6 +8,7 @@ Use este guia para configurar o SDK, compilar o fork e preparar os pacotes x64.
 - [Build pelo terminal](#build-via-terminal)
 - [Release e empacotamento](#release-e-empacotamento)
 - [Microsoft Store e WACK](#empacotamento-microsoft-store)
+- [Pacote NuGet para extensões](#pacote-nuget-para-extensões-net)
 - [Versão e manifesto](#versão)
 - [Checklist manual](#checklist-de-validação-manual)
 
@@ -292,22 +293,11 @@ artefato de diagnóstico. Veja os [comandos e cuidados com logs](../logging.md#c
 
 ## Execução em debug
 
-O projeto de inicialização deve ser `MpvNet.Windows`.
-
-Pontos a validar:
-
-- o executável localiza `libmpv-2.dll`;
-- o executável localiza `libmpv-2-v3.dll`;
-- o executável localiza `MediaInfo.dll`;
-- `Locale` está disponível quando necessário;
-- `mpv.conf`, `mpvnet.conf` e `input.conf` são resolvidos pela pasta correta;
-- a janela principal abre;
-- reprodução de mídia local funciona;
-- fullscreen, menu de contexto e atalhos funcionam.
+Inicie `MpvNet.Windows` e confira as duas variantes de libmpv, `MediaInfo.dll`
+e `Locale` no diretório de saída. Verifique a [pasta de configuração](configuration.md#ordem-de-resolução-da-pasta-de-configuração)
+e execute o [teste de interface](windows-ui.md#smoke-test-reproduzível).
 
 ## Release e empacotamento
-
-Para os comandos operacionais resumidos, veja [Guia operacional](../guia-operacional.md).
 
 ### Comandos prontos para copiar e colar
 
@@ -478,26 +468,12 @@ unidade ou pasta pessoal do desenvolvedor.
 
 ## Checklist de validação manual
 
-Após compilar:
-
-- abrir aplicação sem argumentos;
-- abrir arquivo de vídeo;
-- abrir arquivo de áudio;
-- abrir imagem;
-- abrir URL;
-- abrir múltiplos arquivos;
-- testar play/pause;
-- testar fullscreen;
-- testar menu de contexto;
-- testar editor de configuração;
-- testar editor de input;
-- abrir pasta de configuração;
-- alterar uma opção simples;
-- fechar e abrir novamente;
-- verificar persistência;
-- validar tema claro/escuro;
-- validar modo portátil com `portable_config`;
-- validar `MPVNET_HOME`.
+1. Execute o [roteiro de reprodução e interface](windows-ui.md#smoke-test-reproduzível)
+   com o executável do pacote. Inclua imagem, áudio, vídeo e vários arquivos.
+2. Abra os editores de configuração e de atalhos. Altere uma opção, reinicie
+   e confirme a persistência.
+3. Confira a pasta ativa em instalação comum, com `portable_config` e com
+   `MPVNET_HOME`. Compare com a [ordem de busca](../CONFIGURACAO.md#ordem-de-busca).
 
 ## Validações que exigem ambiente específico
 
@@ -505,5 +481,4 @@ Após compilar:
   build.
 - Revalidar `dotnet publish` x64 quando houver mudança relevante no fluxo de
   publish.
-- Validar revisão manual completa de UI, fullscreen, menu, atalhos, temas e persistência.
 - Validar o workflow manual `.github/workflows/release-packages.yml`.

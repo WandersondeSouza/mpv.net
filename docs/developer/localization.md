@@ -1,18 +1,17 @@
 ﻿# Localização do MPV.NET Media Player
 
+<a name="objetivo"></a>
+
+O player carrega as traduções gettext da pasta `Locale` durante a execução.
+
 ## Tópicos
 
 - [Idiomas disponíveis](#idiomas-disponíveis)
 - [Variantes regionais e fallback](#normalização-e-fallback)
 - [Interface, áudio e legenda](#interface-áudio-e-legenda)
 - [Adicionar ou revisar um idioma](#como-adicionar-ou-revisar-um-idioma)
-- [Extrair e validar os catálogos](#extração-do-catálogo-fonte)
-
-## Objetivo
-
-Este guia documenta como adicionar ou revisar traduções da interface do MPV.NET Media Player sem quebrar os idiomas existentes.
-
-O mpv.net usa gettext para os textos de interface. O player carrega os catálogos de tradução da pasta `Locale` durante a execução.
+- [Extrair o catálogo-fonte](#extração-do-catálogo-fonte)
+- [Validar traduções e pacotes](#validação-recomendada)
 
 ## Fluxo atual confirmado
 
@@ -21,9 +20,7 @@ Arquivos e responsabilidades:
 - `lang/source.pot`: template gettext gerado a partir dos textos-fonte e base inglesa oficial.
 - `lang/po/*.po`: catálogos dos 19 idiomas traduzidos.
 - `lang/compile-mo-files.ps1`: compila arquivos `.po` para `.mo`.
-- `tools/localization/checks/*.py`: utilitários de leitura para detectar duplicatas e inconsistências.
-- `tools/localization/cleanup/*.py`: utilitários que limpam ou reescrevem arquivos de tradução.
-- `tools/localization/reference/msgattrib_help.txt`: referência textual do `msgattrib` usada na manutenção do gettext.
+- [Ferramentas auxiliares](../../tools/localization/README.md) para verificar duplicatas e revisar catálogos específicos.
 - `src/MpvNet/Services/LanguageCatalog.cs`: centraliza catálogo de idiomas, normalização, fallback e seleção auxiliar de idiomas de mídia.
 - `src/MpvNet.Windows/WPF/WpfTranslator.cs`: aplica o idioma de interface resolvido pelo serviço central em uma `CultureInfo`.
 - `src/MpvNet.Windows/Resources/editor_conf.txt`: lista os valores aceitos pelo editor de configuração para a opção `language`.
@@ -268,17 +265,8 @@ sub-auto=exact
    explícito de `MpvNet.Pacote.wapproj`. `validate-package-contents.ps1` exige um
    `.mo` não vazio para cada `.po`, inclusive em ZIP/MSIX aninhados.
 
-7. Gere os arquivos `.mo` na raiz do repositório.
-
-   ```powershell
-   .\lang\compile-mo-files.ps1 .\src\MpvNet.Windows\bin\Debug\win-x64
-   ```
-
-8. Confira se o arquivo foi criado no diretório do idioma.
-
-   ```text
-   src/MpvNet.Windows/bin/Debug/win-x64/Locale/pt_BR/LC_MESSAGES/mpvnet.mo
-   ```
+7. Execute a [validação dos catálogos e pacotes](#validação-recomendada).
+   Confira a saída em `Locale/<cultura>/LC_MESSAGES/mpvnet.mo`.
 
 ## Como adicionar uma nova variante regional
 
@@ -339,10 +327,6 @@ $python = & .\lang\resolve-python.ps1
 .\lang\compile-mo-files.ps1 .\src\MpvNet.Windows\bin\Debug\win-x64
 & $python .\lang\verify-language-expansion.py --mo-directory .\src\MpvNet.Windows\bin\Debug\win-x64
 & .\src\Tools\test-localization-package.ps1
-Test-Path .\src\MpvNet.Windows\bin\Debug\win-x64\Locale\pt_BR\LC_MESSAGES\mpvnet.mo
-Test-Path .\src\MpvNet.Windows\bin\Debug\win-x64\Locale\pt_PT\LC_MESSAGES\mpvnet.mo
-Test-Path .\src\MpvNet.Windows\bin\Debug\win-x64\Locale\es\LC_MESSAGES\mpvnet.mo
-Test-Path .\src\MpvNet.Windows\bin\Debug\win-x64\Locale\it\LC_MESSAGES\mpvnet.mo
 dotnet run --project .\src\MpvNet.Tests\MpvNet.Tests.csproj --no-restore
 dotnet build .\src\MpvNet.Windows\MpvNet.Windows.csproj --no-restore
 ```
@@ -394,7 +378,8 @@ Execute as verificações de paridade e idioma.
 
 ```powershell
 .\lang\validate-po-files.ps1 -ValidateOnly
-python .\lang\audit-catalog-languages.py --fail-on-candidates
+$python = & .\lang\resolve-python.ps1
+& $python .\lang\audit-catalog-languages.py --fail-on-candidates
 ```
 
 O primeiro comando verifica a [paridade](#validação-recomendada). Preserve os placeholders dos `msgid` e encaminhe termos ambíguos para revisão humana.
@@ -406,57 +391,21 @@ estilística nem substitui revisão por falantes do idioma.
 
 <a name="inventário-da-expansão"></a>
 
-## Registro inicial da expansão de seis idiomas — 2026-10-27
+<a name="registro-inicial-da-expansão-de-seis-idiomas--2026-10-27"></a>
+<a name="revisão-final-dos-catálogos-e-das-imagens-da-store--2026-10-27"></a>
+<a name="cache-automático-de-streaming--08112026"></a>
 
-Cada novo `.po` continha **775 entradas ativas**, além do cabeçalho; nenhuma
-entrada ausente, extra, duplicada, vazia ou fuzzy. As 762 entradas anteriores
-foram mantidas. O inventário acrescentou nomes dos seis idiomas e textos antes
-ausentes do template: clipboard indisponível, faixa sem título, repositório,
-categoria `Cache`, descrição de histórico de URLs e os identificadores técnicos
-`save-network-urls-in-recent` e `video`. Os catálogos anteriores receberam as
-mesmas chaves; suas traduções existentes foram preservadas.
+## Escopo da validação
 
-| Catálogo | Entradas | Formas plurais |
-| --- | ---: | ---: |
-| `zh_TW.po` | 775 | 1 |
-| `zh_HK.po` | 775 | 1 |
-| `hi_IN.po` | 775 | 2 |
-| `ar_SA.po` | 775 | 6 |
-| `uk_UA.po` | 775 | 3 |
-| `id_ID.po` | 775 | 1 |
+O player oferece [20 idiomas](#idiomas-disponíveis). O inglês usa os textos
+originais e os outros 19 idiomas usam catálogos gettext. Para verificar a
+cobertura atual, compare os arquivos `.po` com `lang/source.pot` seguindo a
+[validação recomendada](#validação-recomendada).
 
-- `lang/source.pot` e os 19 catálogos `.po` ficaram com 775 entradas únicas e sem chaves ausentes, extras, duplicadas ou vazias. Os seis novos catálogos também passaram pela verificação de tokens, metadados, plurais e consultas reais aos arquivos MO. As 762 entradas anteriores dos 13 catálogos existentes foram comparadas com a branch de origem; nenhuma tradução anterior foi alterada.
-- `python lang/test-language-expansion.py`: 3 testes aprovados. `dotnet run --project src/MpvNet.Tests/MpvNet.Tests.csproj --no-restore`: 787 testes aprovados, nenhum erro ou falha. Build normal, publicação Release, ZIP portátil e instalador foram gerados; os validadores de conteúdo e dependências nativas passaram.
-- O teste de execução cobriu os seis idiomas com arquivo local, fluxo HTTP em loopback, pausa, busca, tela cheia, troca de faixas de audio/legenda, playlist e encerramento limpo. A verificação visual conferiu RTL em árabe e as telas em hindi e chinês tradicional taiwanês, em tema claro e escuro.
-- O MSIX sem assinatura contém os 19 catálogos e declara os 20 idiomas. O manifesto e a versão Store foram validados em conjunto; cada novo catálogo extraído do ZIP e do MSIX corresponde as 775 entradas do PO.
-- Artefatos e registros locais desta validação ficam em `artifacts/language-expansion/`; essa pasta não faz parte do commit.
+O teste de pacote verifica pastas, ZIPs e pacotes da Store aninhados.
+Ele rejeita catálogos ausentes ou vazios. Instalação, atualização e
+certificação da Store exigem validação separada.
 
-A rodada não incluiu instalação ou atualização de um MSIX assinado, certificação ou publicação na Store. A revisão visual não percorreu toda a matriz de DPI, monitores, foco e drag-and-drop, e as traduções ainda precisam de uma revisão independente por falantes nativos.
-
-## Revisão final dos catálogos e das imagens da Store — 2026-10-27
-
-- `lang/source.pot` e os 19 arquivos `.po` tinham 780 entradas ativas, sem chaves ausentes, extras, duplicadas ou vazias. A auditoria de idioma terminou sem candidatos conhecidos de prosa inglesa, rótulos comuns sem tradução ou fragmentos ingleses recorrentes. Nomes de marcas, parâmetros do mpv, comandos, placeholders e valores técnicos literais foram preservados.
-- Foram revisadas 1.248 traduções existentes em 14 catálogos. Cinco rótulos novos da interface foram acrescentados ao template e traduzidos nos 19 catálogos, totalizando 95 novas traduções.
-- `App.Init` aplica `--language` antes de construir a interface inicial; as mensagens da tela ociosa e do OSC seguem o catálogo ativo. Os filtros da caixa de abertura também usam rótulos traduzidos, mantendo os padrões de extensões.
-- `src/MpvNet.Tests/MpvNet.Tests.csproj` copia as DLLs nativas e os recursos de runtime para a saída efetiva dos testes e interrompe o build se `libmpv-2.dll` estiver ausente. Isso cobre a falha de execução por DLL ausente na pasta `MpvNet.Tests`.
-- `python lang/test-language-expansion.py`: 6 testes aprovados. `lang/validate-po-files.ps1 -ValidateOnly`: os 19 catálogos passaram. `dotnet run --project src/MpvNet.Tests/MpvNet.Tests.csproj -c Release -p:Platform=x64 --no-restore`: 843 testes aprovados, sem falhas ou erros.
-- A interface foi aberta com os seis novos idiomas. As capturas `Player00.png`, `Player01.png` e `Player02.png` registram, respectivamente, a tela inicial, o menu traduzido e um quadro do vídeo fornecido. Os banners quadrado e vertical também foram localizados para cada pasta; os arquivos de metadados mantêm os títulos dos campos em português.
-
-A auditoria automática identificou apenas omissões prováveis. A revisão editorial independente por falantes nativos ficou fora dessa rodada. A validação de interface descrita acima cobre esses seis idiomas e as telas capturadas; não equivale à matriz completa de DPI, monitores, foco e drag-and-drop.
-
-## Cache automático de streaming — 08/11/2026
-
-O editor inclui um único Sim/Não de `automatic-network-cache`. O identificador
-persistido permanece literal; o rótulo **Automatic streaming cache** e a ajuda
-são traduzidos nos 19 catálogos. As três chaves novas foram acrescentadas sem
-alterar traduções anteriores: o template e os catálogos passaram a ter 807 entradas ativas naquela revisão.
-Inglês continua usando o texto-fonte. A troca de idioma reutiliza a reconstrução
-de rótulos existente, sem substituir os valores editados. O toggle e a ajuda
-foram verificados visualmente em português, nos temas claro/escuro, com migração
-legada e gravação em configuração isolada. Isso não valida todos os idiomas,
-DPIs, RTL ou múltiplos monitores; os contratos de catálogo continuam automatizados.
-
-Os seis testes de `lang/test-language-expansion.py`, a compilação dos 19 MOs e
-`src/Tools/test-localization-package.ps1` passaram. O teste de pacote verifica
-pasta, ZIP, contêiner Store aninhado e rejeição de catálogos ausentes/vazios;
-isso não comprova instalação ou certificação na Microsoft Store.
+Ao revisar o editor, alterne o idioma com uma opção em edição. Confira se
+o rótulo e a ajuda mudam sem alterar o valor escolhido. Por exemplo, a chave
+`automatic-network-cache` permanece literal em qualquer idioma.

@@ -8,6 +8,8 @@ comandos, os eventos e o estado consumido pela interface e pelos scripts.
 - [Extensões, playlists e formatos](#extensões-playlists-e-capacidade-de-decodificação)
 - [Variantes e carregamento de libmpv](#carregamento-dual-de-libmpv)
 - [Ciclo de vida do player](#ciclo-de-vida)
+- [Faixas, legendas e MediaInfo](#metadados-auxiliares)
+- [Serviços e playlists do yt-dlp](#mídia-online-e-serviços-do-yt-dlp)
 - [Diagnóstico de mídia online](#diagnóstico-da-cadeia-online)
 - [Cache e recuperação de streams](#cache-automático-por-item)
 - [Registros de validação](#registros-de-validação)
@@ -44,11 +46,6 @@ formatos de playlist.
 O manifesto MSIX usa as listas estáticas versionadas no projeto. O filtro e o instalador desktop também
 podem receber extensões específicas da build pelas propriedades `video-exts`,
 `audio-exts` e `image-exts` do libmpv.
-
-No diálogo da build examinada em 28/10/2026, as propriedades expuseram `.ivf`, `.dff`, `.dsf`, `.mp1`, `.heic`,
-`.heif` e `.qoi` além das listas estáticas. Esses nomes não foram promovidos aos
-defaults nem ao manifesto: a presença no filtro, sem reprodução de amostra
-confirmada, não basta para declarar suporte.
 
 Uma extensão reconhecida informa como o frontend trata ou associa o caminho;
 ela não comprova que o arquivo contém um codec ou container reproduzível. A
@@ -563,146 +560,42 @@ As opções usadas são atualizáveis nessa revisão; isso também foi exercitad
 adicionada. Builds externas continuam sujeitas à disponibilidade de propriedades;
 ausência de evidência faz o frontend recuar.
 
-Os [registros de validação](#registros-de-validação) identificam as revisões,
-as condições do laboratório e as medições que ainda faltam.
+<a name="binários-identificados-na-auditoria-de-28102026"></a>
+<a name="validação-do-cache-unificado--08112026"></a>
+<a name="ampliação-e-agrupamento-dos-tetos--08112026"></a>
+<a name="medição-exploratória-anterior-ao-agrupamento--08112026"></a>
+<a name="registros-históricos-de-cache-e-diagnóstico"></a>
 
 ## Registros de validação
 
-### Binários identificados na auditoria de 28/10/2026
-
-Os dois arquivos publicados em `win-x64` foram identificados como PE AMD64 e
-reportam a mesma versão de arquivo/produto e o mesmo build upstream:
-`v0.41.0-1227-ge471496c5` (`20261021-git-e471496c56`). São variantes de CPU,
-não builds com listas de codecs diferentes.
-
-| Arquivo | Variante | SHA-256 |
-| --- | --- | --- |
-| `libmpv-2.dll` | x86-64 normal | `04E4D27DC385DC18DDD93FBE69C75E635B864F3C6EC53A9122DF54C2F7842F4A` |
-| `libmpv-2-v3.dll` | x86-64-v3 | `9197A10DD712A15D652CCB2E915F47E377605599BC9FAA9A137BB8A1EF2BB6C4` |
-
-Na verificação manual, ambas reproduziram amostras locais PNG, WAV e MP4. Uma
-playlist M3U8 com entrada local WAV também abriu e carregou a mídia. Isso
-confirma os caminhos básicos de imagem, áudio, vídeo e playlist nesta build; não
-é uma prova exaustiva de todos os codecs e containers anunciados pelo mpv.
+Os ensaios abaixo descrevem ambientes específicos. Para repetir a validação,
+registre a revisão carregada com `mpvnet.exe --diagnose-libmpv` e siga o
+[roteiro de cache e serviços online](../guia-operacional.md#cache-automático-validação-e-medições).
 
 ### Descoberta de mídia e playlist — 17/10/2026
 
-Validação local em 2026-10-17: 680 testes aprovados; build Windows Debug x64
-sem avisos/erros; 13 catálogos gettext validados e compilados. Uma sonda sem
-interface, com libmpv normal real e WAVs locais, verificou substituição da fila
-dentro da janela de append, ordem natural, título de playlist, deduplicação,
-preservação da fila para pasta vazia/inválida, próximo/anterior, avanço no EOF
-e encerramento, com `AutoLoadFolder` ligado e desligado. Erros parciais e
-reparse points foram cobertos por testes com sistema de arquivos controlado.
-Isso não comprova reprodução de DVD/Blu-ray físico ou ISO real, remoção de uma
-unidade durante a busca nem o checklist visual da interface Windows
-(menu/tradução, temas, DPI, fullscreen, atalhos, drag/drop, faixas e cursor/OSC).
-
-Correção posterior dos títulos pendentes em 2026-10-17: 696 testes aprovados,
-incluindo 13 testes com libmpv normal real. A regressão verifica o campo `title`
-dos 200 itens antes de reproduzir o próximo, com autoload ligado/desligado;
-entradas por diálogo, clipboard, drag/drop, CLI e IPC; append sem alterar o ID,
-caminho ou posição da mídia ativa; título de playlist sobre tag incorporada;
-mudança de títulos em uma fila com os mesmos caminhos, sem loop de reconstrução;
-e opções de cache/YouTube por item, inclusive overrides explícitos. Os testes
-de URL usam redirecionamento nativo para WAV local, sem acessar serviços externos.
-O build Windows Debug x64 terminou sem avisos/erros. A verificação visual do
-seletor F8 na aplicação completa permanece manual; os testes consultam a mesma
-playlist nativa usada por esse seletor.
-
-Correção de desempenho do seletor em 2026-10-17: 698 testes aprovados e build
-Windows Release x64 sem avisos/erros. Dois casos novos com 200 e 2.000 entradas
-reproduziram a origem excessiva antes da correção e verificaram origem curta,
-títulos antecipados e registro do temporário para limpeza após a mudança.
-Uma sonda isolada com o frontend corrigido, libmpv normal e uma M3U de 14.892
-itens, precedidos de um WAV local pausado para não acessar os streams, mediu
-aproximadamente 66 ms na primeira abertura do F8 e 50–51 ms nas quatro seguintes;
-com `memory://`, a abertura não havia concluído em 15 segundos. Não houve eventos
-de alteração da playlist nessas aberturas. Esses tempos são evidência local;
-não substituem o checklist visual da aplicação completa ou reprodução de streams.
+Com libmpv normal e WAVs locais, a verificação cobriu ordem natural, títulos,
+deduplicação, avanço no fim do arquivo e preservação da fila para pasta vazia
+ou inválida, com `AutoLoadFolder` ligado e desligado. Os testes de títulos
+conferiram 200 itens antes de avançar. A simulação de erros de leitura e
+pontos de nova análise não cobre remoção física da unidade nem discos ópticos.
 
 ### Validação de serviços externos
 
-A regra de seleção da playlist foi conferida no manual e no `ytdl_hook.lua`
-do mpv. Em teste local com yt-dlp e uma playlist pública de 31 itens, o hook recebeu
-`--yes-playlist`, registrou a correspondência do vídeo solicitado e definiu
-`playlist-start=2`. O mpv expôs `playlist-count=31`, `playlist-pos=2` e o vídeo
-solicitado como item atual. Como o resultado depende de um serviço externo,
-repita a validação antes de uma release.
-
-Na validação histórica dos serviços, `--list-extractors` confirmou a presença dos extractors,
-mas essa listagem não comprova acesso ao conteúdo. Testes online sem download
-apresentaram estes resultados:
-
-- **URLs públicas resolvidas:** Bilibili, Niconico, Naver, Dailymotion e
-  SoundCloud.
-- **Playlists:** três entradas retornadas para uma coletânea do Bilibili e três
-  para uma coleção de usuário do Niconico.
-- **Sem confirmação:** YouTube solicitou autenticação, sem cookies; Vimeo exigiu
-  login. A live do Naver e o canal Twitch estavam offline. O extractor do Douyu
-  falhou ao obter o identificador da sala.
-- **Não validado online:** Douyin.
-
-As consultas confirmaram somente os casos de resolução listados, nessa máquina
-e versão do yt-dlp. Não comprovaram reprodução no mpv, navegação da playlist,
-integração com SMTC ou reprodução de lives ativas; valide esses casos antes de
-uma release. A suíte offline cobre parâmetros e fragmentos de URL, Unicode em
-chinês, japonês e coreano, entrada pela área de transferência, IPC, `loadfile`,
-domínios não reconhecidos e ausência de opções específicas por provedor.
-
-### Validação do cache unificado — 08/11/2026
-
-A branch inicial era `master`, HEAD `02f4f656a9e5ea5a0d004a293fce1e61fdee1067`,
-sem alterações locais. A suíte original aprovou 1.012 testes. Causas confirmadas:
-os perfis ainda controlavam limites, `loadfile` e `on_load` aplicavam cache em
-fases distintas, a identificação dependia da entrada original e faltavam
-métricas com histerese. O editor não oferecia o toggle automático.
-
-A suíte da primeira implementação aprovou **1.074 testes**, sem falhas/erros/skip. Os dois avisos
-`xUnit1031` em `CoreCoverageTests` já existiam no baseline. Casos novos cobrem
-migração, limites, scripts/CLI/perfis/configuração, limites temporais pareados,
-cache em disco explícito, metadados ausentes, EOF, dados sanitizados, adaptação,
-URL expirada e manifesto inválido. Os testes nativos usam HTTP loopback real
-para VOD/restauração e redirecionamento para mídia local para simular resultados
-do resolvedor HLS/DASH; estes últimos não comprovam os transportes externos.
-Um teste passou a aguardar a restauração da opção após Stop, pois `idle-active`
-pode ser publicado antes dessa restauração nativa.
-
-Build Windows Debug com preparação normal: sem avisos/erros, 19 catálogos
-compilados, 807 entradas por catálogo. Os seis testes Python de localização
-passaram, assim como os contratos de pacote de localização (pasta, ZIP, Store
-aninhado e rejeição de catálogos ausentes/vazios). Em configuração isolada sob `artifacts/cache-qa`, a interface foi
-verificada nos temas escuro/claro: toggle em português, migração `off` → Não,
-alteração para Sim, persistência sem perfil antigo, backup e encerramento normal.
-Nenhum arquivo da instalação do usuário foi alterado.
-
-Medições exploratórias e pendências de desempenho são registradas abaixo.
-Não se infere disponibilidade de YouTube, transporte HLS/DASH/RTSP/RTMP real,
-latência de lives, funcionamento em outros DPIs ou estabilidade prolongada a
-partir desses testes. Permanecem externos o checklist completo de arquivo/URL,
-playlist/pasta, drag/drop, menu, fullscreen, faixas/legendas, cursor/OSC e stress
-da aplicação completa. Essas verificações não são substituídas pelo build.
-
-Revisão final da primeira implementação: 173 testes direcionados de cache/recovery/diagnóstico passaram
-após o último ajuste, além da suíte completa acima. Foram conferidos 78 links
-locais/âncoras nos documentos alterados e `git diff --check` sem problemas.
+Em uma playlist pública de 31 itens, o hook recebeu `--yes-playlist` e
+selecionou o vídeo solicitado em `playlist-pos=2`. Para repetir o ensaio,
+confira também a reprodução e a navegação entre itens. A presença do extrator
+ou a resolução da URL pelo yt-dlp confirma apenas uma etapa. Registre à parte
+falhas de autenticação, restrições regionais e transmissões fora do ar.
 
 ### Arquivos da implementação unificada
 
-| Área | Arquivos alterados |
+| Responsabilidade | Código |
 | --- | --- |
-| Migração e configuração | `App.cs`, `Configuration/NetworkCacheConfiguration.cs`, `MpvNet.Windows/Configuration/Conf.cs`, `WPF/ConfWindow.xaml.cs`, `Resources/editor_conf.txt` |
-| Política e identificação | `Media/MediaInput.cs`, `Media/NetworkCacheSession.cs` |
-| Integração | `Integration/Mpv/Player.NetworkCache.cs`, `Player.Initialization.cs`, `Player.Events.cs`, `Player.ObservedProperties.cs`, `Player.MediaLoading.cs`, `Player.Lifecycle.cs` |
-| Diagnóstico | `Media/StreamingFailureDiagnostics.cs` |
-| Testes | `NetworkCachePolicyTests.cs`, `NetworkCacheSessionTests.cs`, `NetworkCacheNativeTests.cs`, `NativePlaylistTitleTests.cs`, `MediaInputTests.cs`, `StreamingFailureDiagnosticsTests.cs`, `Program.cs` |
-| Traduções | `lang/source.pot` e os 19 arquivos em `lang/po/` |
-| Documentação e orientações | README, manual, configuração, logs, guia operacional, integração mpv, interface Windows, localização, `AGENTS.md`, `.ai/README.md`, skill de manutenção e agentes de libmpv/configuração/UI/componentes |
-
-Os nomes curtos de código são relativos a `src/MpvNet/`, salvo a área Windows
-indicada; os testes estão em `src/MpvNet.Tests/`. Não foram alterados runtime
-components, formatos de configuração nativos, assets visuais, codecs ou o motor
-de reprodução. Não houve commit, push, publicação ou deploy desta implementação.
+| Migração das opções | [NetworkCacheConfiguration.cs](../../src/MpvNet/Configuration/NetworkCacheConfiguration.cs) |
+| Classificação e limites | [MediaInput.cs](../../src/MpvNet/Media/MediaInput.cs) e [NetworkCacheSession.cs](../../src/MpvNet/Media/NetworkCacheSession.cs) |
+| Aplicação por item | [Player.NetworkCache.cs](../../src/MpvNet/Integration/Mpv/Player.NetworkCache.cs) |
+| Diagnóstico de falhas | [StreamingFailureDiagnostics.cs](../../src/MpvNet/Media/StreamingFailureDiagnostics.cs) |
 
 ### Validação do teto de 600 s — 08/12/2026
 
@@ -744,126 +637,6 @@ reportaram os dois limites temporais em 600 s via IPC. O teste de FTP local
 exercitou FTP simples. FTPS e SFTP tiveram aplicação de opções validada por
 fixtures. Os resultados prolongados de serviços externos e o checklist visual
 completo ficam fora desta rodada.
-
-### Ampliação e agrupamento dos tetos — 08/11/2026
-
-Nesta revisão, os tetos passaram a 512/64 MiB e 180 s para HTTP/HTTPS e os
-protocolos do mesmo grupo, 128/16 MiB e 30 s para protocolos contínuos e
-64/8 MiB e 10 s para fontes incertas. Ajustes posteriores mudaram os
-tempos. Consulte a [tabela de limites vigentes](#cache-automático-por-item). A baseline desta revisão era `master`, HEAD
-`232e84a62a918b19a523f94d6e7935004bca1a9c`, sem alterações locais. Os arquivos
-alterados são `MediaInput.cs`, `NetworkCachePolicyTests.cs`,
-`NetworkCacheNativeTests.cs`, manual, esta documentação e orientações locais da
-skill/agente de libmpv. Não se alteraram toggle, migração, recuperação,
-classificação, espera inicial/adaptativa ou precedência de opções explícitas.
-
-Os testes da política verificam os tetos à frente/para trás e os dois limites
-em segundos, a equivalência HTTP/HTTPS e o fallback de páginas ainda não
-resolvidas. Os testes com libmpv real exercitam os valores efetivos dos grupos,
-sem nova espera inicial nos transportes contínuos. As fixtures redirecionam os
-protocolos para WAV local; comprovam aplicação/restauração de opções, sem
-comprovar conectividade FTP/FTPS/SFTP/RTSP/RTMP/SRT ou TLS real.
-
-Validação local da revisão: **1.094 testes aprovados**, sem falhas, erros ou
-skip, usando libmpv `v0.42.0-5-g55d3feb45`. A rodada direcionada anterior aprovou
-197 casos de cache/classificação/playlist/recovery; a suíte final inclui os oito
-casos adicionais de equivalência HTTP/HTTPS. Permanecem apenas os dois avisos
-`xUnit1031` já existentes em `CoreCoverageTests`. Foram conferidos 35 links
-locais/âncoras e `git diff --check` sem problemas.
-
-Um grupo maior pode consumir mais RAM se houver dados disponíveis. Os tetos são
-do demuxer, não um limite global do processo: faixas/demuxers separados,
-decodificadores e GPU podem consumir memória adicional. A janela do
-servidor, o bitrate e o menor dos limites efetivamente alcançados continuam
-restringindo o preenchimento. Os tetos novos ainda precisam de medições
-prolongadas de memória, buffering e atraso de live; a medição anterior abaixo
-não foi reaproveitada como prova desses valores. O checklist manual completo
-da aplicação continua independente dos testes nativos sem interface.
-
-### Medição exploratória anterior ao agrupamento — 08/11/2026
-
-Comparação local em processos separados, libmpv normal `v0.42.0-5-g55d3feb45`,
-sem UI, `vo=null`, `ao=null`, `hwdec=no`. São amostras sintéticas H.264/AAC,
-8 s, 24 fps, 1920×1080 a 6 Mbit/s e 3840×2160 a 12 Mbit/s de alvo, geradas com
-FFmpeg/testsrc2, libx264 ultrafast, dois threads e `faststart`. O servidor HTTP
-loopback aceita ranges e entrega a 1,3 vez o tamanho médio por segundo da mídia;
-no cenário oscilante, interrompe a entrega por 3 s após 3 s de dados enviados.
-Cada célula abaixo é **anterior → automático**, uma única execução por caso.
-
-A referência usa os valores antigos de `resilient` (256 MiB, espera de 5 s).
-O caso automático reproduziu as opções anteriores ao agrupamento: 512 MiB à
-frente, 32 MiB para trás, 120 s de prefetch e espera de 3 s após identificar VOD.
-Esses números antecedem o agrupamento em 512/64 MiB e 180 s, que também foi revisado depois. Essa sonda compara
-as opções nativas; não executa a política C# de histerese nem mede o startup da
-UI/.NET. O script e JSON brutos ficaram localmente em
-`artifacts/cache-qa/cache-benchmark.py` e `cache-benchmark-results.json`,
-artefatos ignorados pelo Git desta execução.
-
-| Amostra | Início (s) | CPU do processo (s) | Pico do processo (MiB) | Rebuffer após início |
-| --- | ---: | ---: | ---: | ---: |
-| 1080p, estável | 4,269 → 2,771 | 1,078 → 0,859 | 116,3 → 116,0 | 0 → 0 |
-| 1080p, pausa de rede | 7,326 → 2,731 | 1,016 → 0,859 | 116,3 → 116,3 | 0 → 0 |
-| 4K, estável | 4,267 → 2,759 | 2,766 → 2,812 | 279,8 → 279,4 | 0 → 0 |
-| 4K, pausa de rede | 7,330 → 2,760 | 2,719 → 2,984 | 279,6 → 279,7 | 0 → 0 |
-
-O tempo total de rebuffer após o início foi 0 s em todos os casos. O pico inclui
-Python/servidor/decoders/libmpv no processo; não representa RAM do frontend ou
-VRAM. A redução de início é compatível com a menor margem inicial (5 → 3 s).
-Amostras tão curtas não preenchem os tetos e não comprovam benefício de 512 MiB,
-melhoria estatística de CPU/memória, interrupções por hora ou resistência a falhas
-longas. Não houve reconexão a medir. A latência de live, serviços externos,
-transporte HLS/DASH/RTSP/RTMP real e execução prolongada continuam sem medição.
-
-### Registros históricos de cache e diagnóstico
-
-Os resultados datados a seguir descrevem versões anteriores e não medem a
-política automática atual.
-
-Validação local em 2026-10-12: 551 testes aprovados e build Windows Release
-sem avisos/erros. Com libmpv normal, sondas sem interface verificaram opções
-por item, próximo/anterior/seek HTTP, precedência de script e fechamento com
-hook pendente. No cenário HTTP com entrega oscilante, a pausa de 1,49 s da
-referência não ocorreu com `resilient`. Na amostragem dos itens 6–8 de uma
-playlist YouTube, AV1/2160p foi preservado e não houve pausa durante reprodução
-observada após a mudança; houve buffer inicial. A verificação online adicional
-foi bloqueada por confirmação de login do YouTube. Reprodução completa e
-checklist manual da interface Windows permanecem pendentes.
-
-Validação do diagnóstico em 2026-10-15: 640 testes aprovados, inclusive com
-logging em arquivo habilitado. Uma sonda nativa confirmou os níveis por módulo
-e a serialização JSON de strings em `user-data`. O executável de diagnóstico
-reproduziu áudio HTTP local até EOF, registrou status HTTP/trace de transporte
-e ocultou cookies/cabeçalhos de teste. Uma fixture Lua verificou a saída do
-yt-dlp com múltiplas linhas e mais de 1.200 caracteres; `msg-level` explícito
-no `mpv.conf` de `--config-dir` foi preservado. Isso valida a captura. A análise
-da falha VP9/transferência com esse diagnóstico está descrita a seguir.
-
-A análise do log de 2026-10-15 identificou uma transferência HTTP/3 encerrada
-com `ERR_DRAINING`/`Failure when receiving data from the peer` às 10:39:57 e
-erros de bitstream VP9 a partir de 10:48:05. O encerramento às 10:52:09 foi
-`QUIT`, sem erro final. A distância entre esses eventos não comprova que a
-falha de rede causou os erros de vídeo. A sonda sem interface com o mesmo
-libmpv v3 e a mesma página reproduziu o intervalo 515–545 s sem erro de
-decodificação, mas a fonte entregou H.264, inclusive com `ytdl-format=616+251`;
-portanto, não reproduziu o caso VP9 do log.
-
-O diagnóstico agora distingue `NetworkTransport` de `Decoder` e persiste um
-resumo por categoria/item nas builds com `EnableFileLogging=true`, mesmo sem `debug-mode`, quando recebe `ERROR` ou
-`FATAL`. O resumo não envia comandos de reprodução; a recuperação continua
-restrita ao fluxo de erro final e às regras de live já existentes. Status HTTP
-exige evidência textual de HTTP, evitando interpretar tamanho de pacote ou
-valores do codec como status. Caminhos assinados absolutos/relativos são
-ocultados antes da divisão das mensagens em blocos.
-
-A nota de [diagnóstico de transporte](#diagnóstico-da-cadeia-online) documenta
-a comparação com HTTP/2. O caso VP9 original e o checklist visual da interface
-Windows ficaram sem comprovação de correção nessa rodada.
-
-Validação das correções do log em 2026-10-15: 656 testes aprovados com logging
-padrão e 656 com logging em arquivo habilitado. Build Windows Release com
-dependências nativas e catálogos preparados: zero avisos/erros. O executável
-Release de diagnóstico reproduziu áudio HTTP local até EOF e ocultou caminhos
-assinados absolutos e relativos, cookies e cabeçalhos da fixture Lua/HTTP.
 
 ## Compatibilidade
 

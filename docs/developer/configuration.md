@@ -19,14 +19,7 @@ resolve os caminhos de configuração e de dados.
 O mpv.net preserva o modelo de configuração do mpv: arquivos de texto, uma pasta previsível e suporte a scripts.
 
 A resolução está em [Folder.cs](../../src/MpvNet/Infrastructure/Folder.cs).
-Os principais consumidores são:
-
-- `src/MpvNet/Integration/Mpv/Player.cs`;
-- `src/MpvNet/App.cs`;
-- `src/MpvNet/Configuration/InputConf.cs`;
-- `src/MpvNet/Configuration/Settings.cs`;
-- `src/MpvNet.Windows/UI/Theme.cs`;
-- `src/MpvNet.Windows/UI/GlobalHotkey.cs`.
+Consulte também o [mapa de componentes](architecture.md#componentes-e-pontos-de-entrada).
 
 ## Ordem de resolução da pasta de configuração
 
@@ -450,7 +443,7 @@ na configuração nativa; o frontend não o substitui por uma nova leitura tardi
 
 ## Fluxo de configuração
 
-1. `Player.ConfigFolder` usa a seleção central de `AppPaths`: CLI explícita, `MPVNET_HOME`, `portable_config` sem MSIX e pasta local padrão.
+1. `AppPaths` seleciona a [pasta ativa](#ordem-de-resolução-da-pasta-de-configuração) de `Player.ConfigFolder`.
 2. O expurgo de temporários do frontend é agendado em segundo plano.
 3. O cache do mpv é direcionado para `AppPaths.Cache`.
 4. O aplicativo lê os arquivos de configuração. `mpv.conf`, `mpvnet.conf` e `input.conf` recebem tratamento específico.
@@ -465,13 +458,9 @@ Não altere nomes de arquivos, ordem de resolução ou sintaxe sem uma migraçã
 
 ### Modo portátil
 
-Em execução sem identidade MSIX, o mpv.net usa `portable_config` ao lado
-do executável quando nenhuma opção de maior precedência seleciona a pasta.
-Os arquivos de configuração ficam nela; o cache temporário e os logs continuam
-na raiz de dados local definida por `AppPaths`.
-
-Registre a validação do ZIP portátil junto ao artefato e à versão testada. Veja
-[Build e release](build-release.md).
+A pasta [`portable_config`](../CONFIGURACAO.md#estrutura-portátil) guarda as preferências.
+Cache e logs seguem a raiz local de `AppPaths`. Valide os caminhos do ZIP
+com `--diagnose-paths` e registre a versão testada.
 
 ### Limpeza de estado descartável
 

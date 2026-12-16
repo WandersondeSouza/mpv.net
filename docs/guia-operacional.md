@@ -6,6 +6,7 @@ Execute os comandos na raiz do repositório.
 2. [Executar os testes](#testes-automatizados)
 3. [Gerar e validar os pacotes locais](#gerar-pacotes-locais)
 4. [Publicar uma release](#publicar-uma-release)
+5. [Validar e publicar a documentação](#publicar-a-documentação)
 
 ## Build
 
@@ -47,12 +48,10 @@ pelo MSBuild para a configuração e plataforma atuais. Isso permite iniciar a
 cópia de `mpvnet.exe` da pasta de testes sem depender de uma execução anterior
 ou de cópias manuais das DLLs; a ausência da libmpv normal interrompe o build.
 
-`Program.cs` conserva casos de comportamento existente; a cobertura adicional
-fica nos arquivos por área, como `ApplicationPathTests.cs`, `MediaInputTests.cs`,
-`NativePlaylistTitleTests.cs`, `LocalizationExpansionTests.cs`,
-`GitHubReleaseClientTests.cs`, `GitHubReleaseMetadataTests.cs`,
-`AudioArtworkTests.cs` e `TitleBarFullscreenButtonTests.cs`. Consulte a
-suíte completa antes de escolher onde acrescentar uma regressão. O runner
+Consulte `Program.cs` e os testes por área em [MpvNet.Tests](../src/MpvNet.Tests/).
+Para mudanças no player, veja `TrackSelectionTests.cs` (áudio e legendas),
+`ResourceLifecycleTests.cs` (liberação de recursos) e `ArchitectureTests.cs`
+(limites entre projetos). O runner
 configurado em `AssemblyInfo.cs` executa sem paralelismo; evite também builds
 concorrentes sobre a mesma saída.
 
@@ -77,17 +76,12 @@ Build e validação de pacote não comprovam o comportamento em todas as máquin
 nem a aprovação da Microsoft Store. Registre apenas as verificações realmente
 executadas e identifique o pacote e o ambiente usados.
 
-Para mudanças de interface ou integração com libmpv, confira reprodução de
-arquivo local e stream, playlist, pasta com mídia, arrastar e soltar, menu de
-contexto, tela cheia, áudio, legendas, atalhos e encerramento. Valide assinatura,
-instalação e certificação do pacote da Store quando esse fluxo for alterado.
+Para mudanças na interface ou no libmpv, execute o [roteiro visual e de reprodução](developer/windows-ui.md#smoke-test-reproduzível).
+Para pacotes, siga o [checklist de distribuição](developer/build-release.md#checklist-de-validação-manual).
+Se o fluxo da Store mudar, valide também assinatura, instalação e certificação.
 
-Para mudanças de localização, execute também `python lang/test-language-expansion.py`
-e `src/Tools/test-localization-package.ps1`.
-O inventário, as regras RTL/regionais e os resultados da expansão estão em
-[Localização](developer/localization.md). O pacote deve conter todos os 19
-catálogos; inglês usa o texto-fonte. Uma compilação ou um MSIX local sem
-assinatura não comprova instalação, atualização nem certificação da Store.
+Para mudanças de idioma, siga a [validação de localização](developer/localization.md#validação-recomendada).
+Confira os 19 catálogos no pacote. O inglês usa o texto-fonte.
 
 ### Cache automático: validação e medições
 
@@ -272,8 +266,9 @@ A geração verifica os destinos e as âncoras das páginas publicadas.
 Para conferir localmente, execute na raiz do repositório:
 
 ```powershell
-python -m pip install markdown-it-py==4.2.0
-python tools/documentation/build.py "$env:TEMP\mpvnet-docs-preview"
+$python = & .\lang\resolve-python.ps1
+& $python -m pip install markdown-it-py==4.2.0
+& $python tools/documentation/build.py "$env:TEMP\mpvnet-docs-preview"
 ```
 
 Use uma pasta nova ou vazia e abra o `index.html` gerado.

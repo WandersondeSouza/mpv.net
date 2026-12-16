@@ -6,21 +6,15 @@ históricos ou hipóteses de prompts não representam necessariamente o estado a
 
 ## Conteúdo
 
-- `skills/`: regras e contexto reutilizáveis;
-- `agents/`: perfis por tipo de tarefa;
-- `prompts/`: prompts prontos para investigação, documentação, release e mudanças técnicas;
-- [`prompts/README.md`](prompts/README.md): índice dos prompts reutilizáveis e dos planos históricos;
-- `mcp/`: notas sobre MCPs úteis.
+- [Skills de manutenção](skills/README.md)
+- [Perfis de agentes](agents/README.md)
+- [Prompts reutilizáveis e planos históricos](prompts/README.md)
+- [Recomendações de MCPs](mcp/README.md)
 
 ## Regra
 
-Os arquivos aqui ajudam a manter consistência, mas não substituem a leitura do código atual nem a validação do comportamento real.
-Atualize documentação técnica apenas quando houver mudança consolidada; prefira documentos existentes e evite criar arquivos redundantes.
-
-Os prompts descrevem tarefas e critérios preparados em momentos específicos.
-Trate requisitos que descrevam o estado existente como contexto histórico e
-confirme-os na branch atual antes de executar; não os use como documentação de
-funcionalidades implementadas.
+Confirme o comportamento na branch atual antes de aplicar um plano antigo.
+Atualize os guias existentes quando a mudança estiver consolidada.
 
 Se um prompt antigo exigir branch, commit, push ou publicação, essa instrução
 não concede autorização: prevalecem `AGENTS.md`, este README e o pedido atual do
@@ -74,5 +68,3 @@ Antes de editar código ou documentação:
 ## Observação sobre MCP
 
 O MCP de filesystem já deve incluir este repositório na configuração local do Codex. Em geral não é necessário criar um MCP novo só para trabalhar neste fork.
-
-

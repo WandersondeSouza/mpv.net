@@ -1,64 +1,25 @@
 ﻿# Pull Request
 
-## Objetivo da alteração
+## Objetivo e escopo
 
-Descreva claramente:
+Descreva o problema, a mudança e os componentes afetados.
 
-- problema;
-- objetivo;
-- benefício esperado.
+## Compatibilidade e riscos
 
----
+Indique possíveis regressões em comandos, arquivos de configuração, scripts,
+extensões e integração com o mpv. Explique como preservar os dados existentes.
 
-# Tipo de alteração
+## Validação
 
-- [ ] documentação
-- [ ] correção de bug
-- [ ] melhoria de UI
-- [ ] melhoria de build
-- [ ] melhoria de performance
-- [ ] refatoração
-- [ ] integração mpv/libmpv
-- [ ] configuração
-- [ ] scripts/extensões
+Registre o ambiente, os comandos executados e os resultados. Identifique
+as verificações pendentes e o motivo.
 
----
+- Build e testes automatizados
+- Reprodução local, stream, playlist e pasta com mídia
+- Arrastar e soltar, menu, atalhos, faixas, cursor e OSC
+- Temas, DPI, tela cheia, comandos da janela e fechamento
+- Configuração, persistência e pacotes, quando aplicável
 
-# Arquivos principais afetados
+## Documentação
 
-Liste os arquivos principais modificados.
-
----
-
-# Riscos conhecidos
-
-Descreva:
-
-- riscos;
-- compatibilidade;
-- possíveis regressões.
-
----
-
-# Testes realizados
-
-- [ ] build
-- [ ] abertura do player
-- [ ] reprodução de vídeo
-- [ ] fullscreen
-- [ ] menu de contexto
-- [ ] atalhos
-- [ ] configuração
-- [ ] temas
-
----
-
-# Documentação
-
-- [ ] documentação atualizada
-- [ ] não foi necessário atualizar documentação
-
----
-
-# Observações adicionais
-
+Indique os guias atualizados ou explique por que a mudança dispensa atualização.

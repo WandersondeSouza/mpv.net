@@ -14,10 +14,10 @@ Descreva o problema de forma curta e objetiva.
 
 - Versão do mpv.net:
 - Versão do Windows:
-- Tipo de instalacao: instalada ou portatil?
-- GPU/placa de video:
+- Instalador, ZIP portátil ou Microsoft Store
+- Placa de vídeo e tipo de mídia, se aplicável
 
-## Comparacao com mpv.exe
+## Comparação com mpv.exe
 
 O problema também acontece no `mpv.exe` original?
 
@@ -41,19 +41,8 @@ O que deveria acontecer?
 
 O que acontece de fato?
 
-## Configuracao relevante
+## Diagnóstico
 
-Se for relevante, anexe ou cole o conteudo de:
-
-- `mpv.conf`
-- `input.conf`
-- arquivos em `script-opts/`
-
-## Evidencias
-
-Anexe logs, prints ou videos, se possivel.
-
-## Observacoes adicionais
-
-Inclua qualquer detalhe que possa ajudar na reproducao.
-
+Para falhas de reprodução, use **Ajuda → Copiar diagnóstico da reprodução**.
+Inclua apenas os trechos relevantes das configurações ou dos logs.
+Remova credenciais, cookies, URLs privadas e caminhos pessoais antes de enviar.
